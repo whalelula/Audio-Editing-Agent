@@ -1,0 +1,66 @@
+"""Resolve one Qwen backend per task; inactive credentials cannot affect routing."""
+from __future__ import annotations
+import copy
+import math
+from urllib.parse import urlsplit
+
+COMMON_DEFAULTS = {'window_seconds':60, 'max_inline_bytes':7000000, 'total_timeout_seconds':600}
+BACKENDS = {
+    'remote': {'base_url':'http://127.0.0.1:18001/v1', 'model':'Qwen3Omni-Instruct',
+               'timeout_seconds':300, 'max_tokens':4096, 'max_request_audio_seconds':60},
+    'cloud': {'base_url':'https://dashscope.aliyuncs.com/compatible-mode/v1',
+              'model':'qwen3.8-omni-flash', 'api_key_env':'DASHSCOPE_API_KEY',
+              'timeout_seconds':120, 'max_tokens':4096, 'max_retries':2},
+}
+CONNECTION_FIELDS = {'base_url','model','api_key','api_key_env','api_key_file','timeout_seconds',
+                     'max_tokens','max_retries','audio_raw_b64','max_request_audio_seconds'}
+
+
+def resolve_qwen(config: dict) -> dict:
+    """Public input is the nested qwen section; returned settings are internal only."""
+    if not isinstance(config,dict):
+        raise ValueError('qwen configuration must be an object')
+    obsolete=CONNECTION_FIELDS & config.keys()
+    if obsolete:
+        raise ValueError(f'Move flat qwen settings {sorted(obsolete)} into qwen.cloud or qwen.remote; set qwen.provider explicitly')
+    provider=config.get('provider','remote')
+    if provider not in BACKENDS:
+        raise ValueError(f'Unknown qwen.provider: {provider}; choose remote or cloud')
+    backend=config.get(provider,{})
+    if not isinstance(backend,dict):
+        raise ValueError(f'qwen.{provider} must be an object')
+    if 'api_key' in backend:
+        raise ValueError('Remove api_key; use cloud api_key_env or api_key_file')
+    cfg=copy.deepcopy(COMMON_DEFAULTS)
+    cfg.update({k:v for k,v in config.items() if k not in {'provider','remote','cloud'}})
+    cfg.update(copy.deepcopy(BACKENDS[provider]))
+    cfg.update(copy.deepcopy(backend))
+    cfg['provider']=provider
+    if provider=='remote' and ({'api_key_env','api_key_file','max_retries','audio_raw_b64'} & backend.keys()):
+        raise ValueError('Remote Qwen uses no API credential, automatic network retries or cloud media options')
+    for field in ('window_seconds','total_timeout_seconds','timeout_seconds'):
+        value=cfg[field]
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<=0:
+            raise ValueError(f'qwen {field} must be positive and finite')
+    if provider=='remote':
+        value=cfg['max_request_audio_seconds']
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<=1:
+            raise ValueError('qwen.remote.max_request_audio_seconds must be finite and greater than 1')
+    for field,minimum in [('max_tokens',1),('max_inline_bytes',4096)]:
+        if isinstance(cfg[field],bool) or not isinstance(cfg[field],int) or cfg[field]<minimum:
+            raise ValueError(f'qwen {field} must be an integer >= {minimum}')
+    if not isinstance(cfg['model'],str) or not cfg['model'].strip():
+        raise ValueError('Qwen model must be nonempty')
+    try:
+        url=urlsplit(cfg['base_url']);port=url.port
+        valid=url.scheme in {'http','https'} and url.hostname and not (url.username or url.password or url.query or url.fragment) and port!=0
+    except (ValueError,TypeError):
+        valid=False
+    if not valid:
+        raise ValueError('Qwen base_url must be an HTTP(S) URL without embedded credentials, query or fragment')
+    return cfg
+
+
+def qwen_identity(config: dict) -> dict:
+    selected=resolve_qwen(config)
+    return {key:selected[key] for key in ('provider','base_url','model')}

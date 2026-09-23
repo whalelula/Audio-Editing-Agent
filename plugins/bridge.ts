@@ -1,0 +1,62 @@
+/** Shared transport; project state and validation belong to the Python backend. */
+import type { Context } from '@deepseek-ai/cordis'
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    speechEditingReady: true
+    speechPlanningReady: true
+    speechMixingReady: true
+  }
+}
+
+interface CatalogTool {
+  name: string
+  description: string
+  input_schema: Record<string, unknown>
+  plugin: string
+}
+
+function connection() {
+  const url = process.env.SPEECH_AGENT_URL
+  if (!url) throw new Error('SPEECH_AGENT_URL is required')
+  const parsed = new URL(url)
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('Backend URL must use HTTP(S)')
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (process.env.SPEECH_AGENT_TOKEN) headers.Authorization = `Bearer ${process.env.SPEECH_AGENT_TOKEN}`
+  const timeoutMs = Number(process.env.SPEECH_AGENT_TOOL_TIMEOUT_MS ?? '1800000')
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new Error('Invalid tool timeout')
+  return { url: url.replace(/\/$/, ''), headers, timeoutMs }
+}
+
+/** Register a fixed domain's catalog through Cordis-owned tool effects. */
+export async function registerDomain(ctx: Context, domains: readonly string[]): Promise<void> {
+  const { url, headers, timeoutMs } = connection()
+  const response = await fetch(`${url}/tools`, { headers, signal: AbortSignal.timeout(15000) })
+  if (!response.ok) throw new Error(`Audio catalog HTTP ${response.status}: ${await response.text()}`)
+  const catalog = await response.json() as CatalogTool[]
+  if (!Array.isArray(catalog)) throw new Error('Audio catalog must be an array')
+  for (const tool of catalog.filter(item => domains.includes(item.plugin))) {
+    if (!tool.name || !tool.description || typeof tool.input_schema !== 'object') throw new Error('Malformed audio catalog entry')
+    // Raw JSON Schema is retained verbatim. The backend validates model arguments.
+    const definition: ToolDefinition = {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.input_schema,
+      timeoutMs,
+      output: {
+        schema: {},
+        render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] },
+      },
+      async execute(args, exec) {
+        const signal = AbortSignal.any([exec.signal, AbortSignal.timeout(timeoutMs)])
+        const result = await fetch(`${url}/tools/${encodeURIComponent(tool.name)}`, {
+          method: 'POST', headers, body: JSON.stringify({ arguments: args }), signal,
+        })
+        if (!result.ok) throw new Error(`${tool.name} HTTP ${result.status}: ${await result.text()}`)
+        return await result.json()
+      },
+    }
+    ctx.tools.register(definition)
+  }
+}
