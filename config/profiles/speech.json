@@ -6,9 +6,9 @@
     ]
   },
   "skills": {
-    "core": "speech",
+    "core": "using-sound-editing-superpowers",
     "directories": [
-      "../../skills/speech"
+      "../../skills/sound_editing_superpowers"
     ]
   },
   "dsh": {

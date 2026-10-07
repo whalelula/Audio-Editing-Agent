@@ -140,7 +140,10 @@ def test_native_todo_updates_are_forwarded_and_preserved_in_resume_and_fork(nati
         assert ended_sequence(native, child.session_id) == events_before
         assert child.run('A child task')['returncode'] == 0
     for request in (native.requests[0], native.requests[-2], native.requests[-1]):
-        assert any('## Plan and update' in m.get('content', '')
+        from speech_agent.dsh.task_context import skill_options
+        core_name, directories = skill_options(native.config)
+        core = (Path(directories[0])/core_name/'SKILL.md').read_text().split('---', 2)[2].strip()
+        assert any(core in m.get('content', '')
                    for m in request['messages'] if m['role'] == 'user')
 
 

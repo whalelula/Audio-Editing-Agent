@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize('profile,engines,core', [
-    ('speech', {'sam', 'auk'}, 'speech'),
+    ('speech', {'sam', 'auk'}, 'using-sound-editing-superpowers'),
     ('all-audio', {'sam', 'auk', 'stable_audio', 'ace_step'}, 'audio'),
 ])
 def test_profile_selects_effective_tools_and_core(profile, engines, core):
@@ -24,13 +24,14 @@ def test_profile_selects_effective_tools_and_core(profile, engines, core):
     name, directories = skill_options(config)
     assert name == core
     assert len(directories) == 1
-    assert (Path(directories[0])/'SKILL.md').is_file()
+    root = Path(directories[0])
+    assert (root/'SKILL.md').is_file() or (root/core/'SKILL.md').is_file()
 
 
 def test_default_load_is_speech_without_other_model_requirements():
     config = load_settings()
     assert set(required_engines(config)) == {'sam', 'auk'}
-    assert skill_options(config)[0] == 'speech'
+    assert skill_options(config)[0] == 'using-sound-editing-superpowers'
 
 
 @pytest.mark.parametrize('options', [{'enabled': 'yes'}, {'max_parallel': 0},

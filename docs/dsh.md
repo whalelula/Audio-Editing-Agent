@@ -60,7 +60,7 @@
 | 工具名称、参数和描述 | 原生请求的独立 `tools` 字段 |
 | 用户指令与本轮工程事实 | user message，不再复制流程规则 |
 
-`skills.core` 默认 `speech`，`skills.directories` 默认 `["../skills/speech"]`。每轮入口添加官方 `/<技能名>` 调用；技能必须存在、可读取且允许 `user-invocable`，否则在首次模型请求前报错。只加载配置的技能目录，不自动发现个人技能目录。核心正文每轮显式加载，其他技能可由 LLM 按需调用。
+`skills.core` 默认 `using-sound-editing-superpowers`，`skills.directories` 默认 `["../skills/sound_editing_superpowers"]`。每轮入口添加官方 `/<技能名>` 调用；技能必须存在、可读取且允许 `user-invocable`，否则在首次模型请求前报错。只加载配置的技能目录，不自动发现个人技能目录。核心正文每轮显式加载，其他技能可由 LLM 按需调用。speech 的八个技能及分工见 [多技能协作说明](sound-editing-superpowers.md)。目录扫描支持每个直属子目录中的 `SKILL.md`；技能名使用小写字母、数字和连字符。
 
 同一个 Agent 根据 skill 规划和执行。官方 `todo_write` 使用 `todos: [{content, status}]`，状态为 `pending`、`in_progress`、`completed`，每次替换完整列表，最多一个进行中步骤。`run` 和 `chat` 都在终端实时显示更新；`run` 将进度写到 stderr，stdout 保持为最终 JSON 报告。原生会话保存计划历史，恢复和分叉会保留。新一轮开始时重置当前计划。todo 只记录计划，不强制音频操作顺序。
 
@@ -96,7 +96,7 @@
 | Agent 身份说明 | `resources/prompts/persona.md` |
 | 某个插件的 system 说明 | `resources/prompts/plugins/<插件名>/system.md` |
 | 工具及参数描述 | `resources/prompts/plugins/<插件名>/tools.json` |
-| speech 的分析、最小修改和验证规则 | `skills/speech/SKILL.md` |
+| speech 的分析、最小修改和验证规则 | `skills/sound_editing_superpowers/` |
 | 全模型任务规则 | `skills/audio/SKILL.md` |
 | 子 Agent 身份与职责 | `resources/prompts/subagent-persona.md` |
 

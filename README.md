@@ -86,7 +86,7 @@ export DEEPSEEK_API_KEY='你的密钥'
 
 模型默认值和配置类型由 `speech_agent/models/registry.py` 定义，`config/default.json` 保存其余默认设置；`config/local.json` 自动加载且不纳入 Git。额外的 `--config /path/override.json` 在本机配置之后覆盖。先合并最终值，再解析路径；相对路径以填写该值的文件所在目录为基准，支持 `~` 和环境变量。只检查当前命令需要的模型路径，未使用的模型占位符不阻止运行；未知配置字段会报错。
 
-`plugins.<插件名>.enabled` 控制插件，`tools` 选择该插件中的工具；工具还必须被 `model_services.enabled` 允许。插件说明与工具描述位于 `resources/prompts/plugins/<插件名>/`，Agent 身份说明位于 `resources/prompts/persona.md`，speech 流程规则位于 `skills/speech/SKILL.md`，通用音频规则位于 `skills/audio/SKILL.md`。配置格式、描述修改示例及官方 skills 加载方式见 [dsh 配置说明](docs/dsh.md)。
+`plugins.<插件名>.enabled` 控制插件，`tools` 选择该插件中的工具；工具还必须被 `model_services.enabled` 允许。插件说明与工具描述位于 `resources/prompts/plugins/<插件名>/`，Agent 身份说明位于 `resources/prompts/persona.md`，speech 使用 [sound editing superpowers](docs/sound-editing-superpowers.md) 的八个协作技能，位于 `skills/sound_editing_superpowers/`，通用音频规则位于 `skills/audio/SKILL.md`。配置格式、描述修改示例及官方 skills 加载方式见 [dsh 配置说明](docs/dsh.md)。
 
 默认 `speech` 仅启用 SAM-Audio 和 AuK，不要求 SA3/ACE-Step 在线。需要全部模型时显式选择：
 
