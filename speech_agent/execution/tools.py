@@ -101,10 +101,13 @@ class ToolExecutor:
         return path
 
     def _playing_inspect(self):
+        from speech_agent.audio.types import playback_duration
         state=self.project.snapshot()
         for clip in state['playlist']['clips'].values():
             source=state['assets'][clip['source_id']]
-            clip['duration']=(source['frames']/source['sample_rate']-clip['source_offset'])/clip['playback_rate']
+            clip['duration']=playback_duration(source['frames']/source['sample_rate'],
+                                              clip['source_offset'], clip.get('source_end'),
+                                              clip['playback_rate'])
         return state
 
     def _playing_add(self,sample_id,properties=None):

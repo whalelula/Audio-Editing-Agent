@@ -16,7 +16,7 @@ def sample():
 
 
 @pytest.mark.parametrize('field', [
-    'position', 'source_offset', 'gain', 'playback_rate', 'pitch_semitones',
+    'position', 'source_offset', 'source_end', 'gain', 'playback_rate', 'pitch_semitones',
 ])
 @pytest.mark.parametrize('value', [True, False, '1', float('nan'), float('inf'), -float('inf')])
 def test_clip_constructor_rejects_nonfinite_and_coerced_numbers(sample, field, value):
@@ -105,9 +105,9 @@ def test_project_persists_scalar_clip_record_and_reloads_validated_clip(tmp_path
     assert record == {
         'clip_id': clip.clip_id, 'source_id': project.original_sample_id,
         'position': 0.0, 'source_offset': .02, 'gain': 2.0,
-        'playback_rate': 2.0, 'pitch_semitones': 0.0,
+        'playback_rate': 2.0, 'pitch_semitones': 0.0, 'source_end': None,
     }
-    assert all(isinstance(value, (str, int, float)) for value in record.values())
+    assert all(value is None or isinstance(value, (str, int, float)) for value in record.values())
     reloaded = Project(project.root).clip(clip.clip_id)
     assert reloaded.duration == .04 and reloaded.gain == 2
     np.testing.assert_array_equal(reloaded.source.data, sample.data)

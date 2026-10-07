@@ -5,16 +5,29 @@ import math
 import subprocess
 from collections.abc import Iterable
 
-from .types import AudioClip
+from .types import AudioClip, AudioSample
 import numpy as np
 from scipy.signal import resample_poly
 
 
-def render_clip(clip: AudioClip, sample_rate: int, channels: int, *, ffmpeg_path=None) -> np.ndarray:
-    native_sr = clip.source.sample_rate
+def process_sample(source: AudioSample, *, source_offset=0, source_end=None, gain=1,
+                   playback_rate=1, pitch_semitones=0, sample_rate=None, channels=None,
+                   ffmpeg_path=None, limits=None) -> np.ndarray:
+    """Transform a source span; standalone and identical for assets and playback."""
+    clip = AudioClip(source, source_offset=source_offset, source_end=source_end, gain=gain,
+                     playback_rate=playback_rate, pitch_semitones=pitch_semitones)
+    native_sr = source.sample_rate
+    sample_rate = native_sr if sample_rate is None else sample_rate
+    channels = source.channels if channels is None else channels
     offset = round(clip.source_offset * native_sr)
-    audio = np.array(clip.source.data[offset:], dtype=np.float32, copy=True)
+    end = len(source.data) if source_end is None else round(source_end * native_sr)
     expected = round(clip.duration * native_sr)
+    if end <= offset or expected <= 0:
+        raise ValueError('Source and processed spans must contain at least one frame')
+    desired = round(clip.duration * sample_rate)
+    validate_output(native_sr, source.channels, expected, limits)
+    validate_output(sample_rate, channels, desired, limits)
+    audio = np.array(source.data[offset:end], dtype=np.float32, copy=True)
     if clip.playback_rate != 1 or clip.pitch_semitones != 0:
         if not ffmpeg_path:
             raise ValueError("Installed FFmpeg path is required for pitch/tempo DSP")
@@ -37,7 +50,6 @@ def render_clip(clip: AudioClip, sample_rate: int, channels: int, *, ffmpeg_path
     if native_sr != sample_rate:
         divisor = math.gcd(native_sr, sample_rate)
         audio = resample_poly(audio, sample_rate//divisor, native_sr//divisor, axis=0).astype(np.float32)
-    desired = round(clip.duration * sample_rate)
     if len(audio) > desired:
         audio = audio[:desired]
     elif len(audio) < desired:
@@ -54,6 +66,14 @@ def render_clip(clip: AudioClip, sample_rate: int, channels: int, *, ffmpeg_path
     if not np.isfinite(audio).all():
         raise ValueError('DSP produced non-finite audio')
     return audio.astype(np.float32)
+
+
+def render_clip(clip: AudioClip, sample_rate: int, channels: int, *, ffmpeg_path=None,
+                limits=None) -> np.ndarray:
+    return process_sample(clip.source, source_offset=clip.source_offset, source_end=clip.source_end,
+                          gain=clip.gain, playback_rate=clip.playback_rate,
+                          pitch_semitones=clip.pitch_semitones, sample_rate=sample_rate,
+                          channels=channels, ffmpeg_path=ffmpeg_path, limits=limits)
 
 
 def validate_output(sample_rate: int, channels: int, frame_count: int, limits=None) -> None:
@@ -76,7 +96,7 @@ def render_clips(clips: Iterable[AudioClip], sample_rate: int, channels: int, *,
         start = round(clip.position * sample_rate)
         if start + round(clip.duration * sample_rate) > frame_count:
             raise ValueError('Clip extends beyond output frame count')
-        audio = render_clip(clip, sample_rate, channels, ffmpeg_path=ffmpeg_path)
+        audio = render_clip(clip, sample_rate, channels, ffmpeg_path=ffmpeg_path, limits=limits)
         output[start:start+len(audio)] += audio
     if not np.isfinite(output).all():
         raise ValueError('Mix contains non-finite samples')

@@ -112,7 +112,7 @@ class Project:
     def _clip_record(clip: AudioClip) -> dict:
         record = {key: getattr(clip, key) for key in (
             'clip_id', 'position', 'source_offset', 'gain', 'playback_rate',
-            'pitch_semitones')}
+            'pitch_semitones', 'source_end')}
         record['source_id'] = clip.source.sample_id
         return record
 
@@ -125,7 +125,7 @@ class Project:
         return clip
 
     def update_clip(self, clip_id: str, **properties) -> AudioClip:
-        allowed = {'source_id', 'position', 'source_offset', 'gain', 'playback_rate', 'pitch_semitones'}
+        allowed = {'source_id', 'position', 'source_offset', 'source_end', 'gain', 'playback_rate', 'pitch_semitones'}
         if set(properties) - allowed:
             raise ValueError(f'Read-only or unsupported clip attributes: {sorted(set(properties)-allowed)}')
         with self.lock:

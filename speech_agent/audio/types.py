@@ -11,6 +11,13 @@ from pydantic import ConfigDict, Field, InstanceOf, model_validator
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 
 
+def playback_duration(source_duration: float, source_offset: float = 0,
+                      source_end: float | None = None, playback_rate: float = 1) -> float:
+    """Source-relative span shared by live clips and legacy metadata records."""
+    end = source_duration if source_end is None else source_end
+    return (end - source_offset) / playback_rate
+
+
 @dataclass(frozen=True)
 class AudioSample:
     data: np.ndarray
@@ -49,15 +56,20 @@ class AudioClip:
     gain: Annotated[float, Field(ge=0)] = 1.0
     playback_rate: Annotated[float, Field(ge=.01, le=100)] = 1.0
     pitch_semitones: Annotated[float, Field(ge=-48, le=48)] = 0.0
+    # Append to preserve the meaning of existing positional constructor calls.
+    source_end: Annotated[float | None, Field(gt=0)] = None
 
     @property
     def duration(self) -> float:
-        return (self.source.duration - self.source_offset) / self.playback_rate
+        return playback_duration(self.source.duration, self.source_offset,
+                                 self.source_end, self.playback_rate)
 
     @model_validator(mode='after')
     def _validate_source_offset(self) -> Self:
         if self.source_offset >= self.source.duration:
             raise ValueError('source_offset must be inside the source asset')
+        if self.source_end is not None and not self.source_offset < self.source_end <= self.source.duration:
+            raise ValueError('source_end must be after source_offset and within the source asset')
         return self
 
 
@@ -106,7 +118,9 @@ class Playlist:
         ends = []
         for record in self.clips.values():
             source = assets[record['source_id']]
-            duration = (source['frames'] / source['sample_rate'] - record['source_offset']) / record['playback_rate']
+            duration = playback_duration(source['frames'] / source['sample_rate'],
+                                         record['source_offset'], record.get('source_end'),
+                                         record['playback_rate'])
             ends.append(round(record['position'] * sr) + round(duration * sr))
         length = max(ends) if ends else round(self._state['empty_duration'] * sr)
         if length <= 0:
