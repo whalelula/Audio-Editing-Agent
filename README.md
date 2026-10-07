@@ -88,6 +88,8 @@ export DEEPSEEK_API_KEY='你的密钥'
 
 `plugins.<插件名>.enabled` 控制插件，`tools` 选择该插件中的工具；工具还必须被 `model_services.enabled` 允许。插件说明与工具描述位于 `resources/prompts/plugins/<插件名>/`，Agent 身份说明位于 `resources/prompts/persona.md`。speech、环境声/音效、music 及混合任务统一使用 [sound editing superpowers](docs/sound-editing-superpowers.md) 的十二个协作技能，位于 `skills/sound_editing_superpowers/`。配置格式、描述修改示例及官方 skills 加载方式见 [dsh 配置说明](docs/dsh.md)。
 
+[omni-lens](docs/omni-lens.md) 支持局部观察、离线数值测量，以及配置本地模型后的 BeatThis 节拍估计。十二个核心真实用例及挑战任务的结果见[三模态验收记录](docs/all-modality-validation.md)。
+
 默认配置及 `all-audio` 开放 SAM-Audio、AuK、Stable Audio 和 ACE-Step。仅需语音工具时可选择 `speech`，不要求 Stable Audio/ACE-Step 在线：
 
 ```bash

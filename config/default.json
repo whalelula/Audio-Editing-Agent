@@ -122,7 +122,9 @@
       "tools": [
         "omni_listen",
         "omni_transcribe",
-        "omni_review"
+        "omni_review",
+        "omni_measure",
+        "omni_beats"
       ],
       "system_file": "../resources/prompts/plugins/omni-lens/system.md",
       "tools_file": "../resources/prompts/plugins/omni-lens/tools.json"

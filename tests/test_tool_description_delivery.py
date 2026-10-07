@@ -19,8 +19,13 @@ from messages_fixture import readable, response_bytes
 
 @pytest.mark.parametrize('entrypoint', ['cli', 'chat'])
 @pytest.mark.parametrize('enabled', [['sam', 'auk', 'stable_audio', 'ace_step'], ['ace_step']])
+@pytest.mark.parametrize('with_beats', [False, True])
 def test_system_guidance_and_tool_contracts_reach_first_request(
-        tmp_path, monkeypatch, service, entrypoint, enabled):
+        tmp_path, monkeypatch, service, entrypoint, enabled, with_beats):
+    config = load_config(Path(__file__).parents[1]/'config/profiles/all-audio.json')
+    config['beats'] = ({'python': '/optional-python', 'checkpoint': '/optional-weights'}
+                       if with_beats else {})
+    service.config['beats'] = config['beats']
     service.config['model_services'] = {'enabled': enabled}
     seen = []
     app = create_app(UnboundToolEndpoint(service), 'fixture-token')
@@ -54,7 +59,6 @@ def test_system_guidance_and_tool_contracts_reach_first_request(
         thread.start()
         endpoint = f'http://127.0.0.1:{server.server_port}'
         monkeypatch.setenv('DEEPSEEK_API_KEY', 'fixture-key')
-        config = load_config(Path(__file__).parents[1]/'config/profiles/all-audio.json')
         config['model_services'] = {'enabled': enabled}
         config['dsh']['base_url'] = endpoint + '/v1'
         config['dsh']['timeout_seconds'] = 45
@@ -91,6 +95,7 @@ def test_system_guidance_and_tool_contracts_reach_first_request(
         assert any(skill in m.get('content', '') for m in request['messages'] if m['role'] == 'user')
         actual = {t['function']['name']: t['function'] for t in request['tools']}
         assert {'skill', 'todo_write'} <= actual.keys()
+        assert ('omni_beats' in actual) == with_beats
         assert {name: value for name, value in actual.items() if name not in {'skill', 'todo_write', 'subagent', 'subagent_fork'}} == expected
         for name, spec in TOOL_REGISTRY.items():
             engine = spec.model
@@ -105,6 +110,8 @@ def test_system_guidance_and_tool_contracts_reach_first_request(
 @pytest.mark.parametrize('entrypoint', ['cli', 'chat'])
 def test_operation_details_stay_on_disk_after_tools_and_inspect(tmp_path, monkeypatch, service, entrypoint):
     """Real dsh receives the compact results, never private model execution details."""
+    config = load_config()
+    service.config['beats'] = config.get('beats', {})
     seen = []
     marker = 'private-prepared-prompt-89317'
     edit = service.engines.edit
@@ -148,7 +155,6 @@ def test_operation_details_stay_on_disk_after_tools_and_inspect(tmp_path, monkey
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         endpoint = f'http://127.0.0.1:{server.server_port}'
-        config = load_config()
         config['dsh']['base_url'] = endpoint + '/v1'
         config['model_services'] = {'enabled': ['sam', 'auk', 'stable_audio', 'ace_step']}
         config['dsh']['timeout_seconds'] = 45

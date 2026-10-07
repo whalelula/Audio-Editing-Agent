@@ -2,13 +2,27 @@
 
 omni-lens 是 dsh 的音频理解插件。启动任务时不自动听音频，LLM 根据工具说明和 当前配置的 skill 决定调用。插件只观察，不生成音频、不改变 AudioClip。
 
-## 三个工具
+## 观察工具
 
 | 工具 | 必需输入 | 可选输入 | 结果 |
 | --- | --- | --- | --- |
-| `omni_listen` | `question`，以及 `sample_id` / `render_id` 二选一 | 无 | 回答、分窗结果、覆盖时长、模型信息 |
-| `omni_transcribe` | `sample_id` / `render_id` 二选一 | 无 | 原语言转录、覆盖时长、模型信息 |
-| `omni_review` | `criteria`，以及 `sample_id` / `render_id` 二选一 | `reference_sample_id` / `reference_render_id` 二选一 | 状态、依据、修改建议和评审 ID |
+| `omni_listen` | `question`，以及 `sample_id` / `render_id` 二选一 | `start_seconds` / `end_seconds` | 回答、分窗结果、实际观察范围、模型信息 |
+| `omni_transcribe` | `sample_id` / `render_id` 二选一 | `start_seconds` / `end_seconds` | 原语言转录、实际观察范围、模型信息 |
+| `omni_review` | `criteria`，以及 `sample_id` / `render_id` 二选一 | 观察范围、参考 ID 和独立参考范围 | 状态、依据、修改建议和评审 ID |
+| `omni_measure` | `sample_id` / `render_id` 二选一 | 观察范围、参考 ID 和独立参考范围 | 时长、采样峰值、RMS；有参考时返回增益拟合和残差 |
+| `omni_beats` | `sample_id` / `render_id` 二选一 | 无 | 完整音频的拍点、强拍和中位 BPM 估计；配置本地模型后才可用 |
+
+局部观察使用原始素材的秒数，不创建新素材。`observed` 返回实际取样范围；分窗时间也转换为原始素材坐标。参考范围使用 `reference_start_seconds` / `reference_end_seconds`，不自动沿用待评音频的范围。局部转录与全文缓存分开，不影响 AuK 使用的全文转录。
+
+`omni_measure` 不调用 Qwen。参考比较以两个所选片段的起始样本对齐，不进行语义或时间校准；增益拟合和残差不能代替内容质量判断。采样峰值不是 true peak，RMS 不是 LUFS。
+
+`omni_beats` 使用 BeatThis 的本地权重，在可终止的 CPU 子进程中按需运行，不启动常驻 GPU 服务。短片段、弱节奏和起拍可能造成歧义，模型估计不是标注真值。配置示例（路径应改为已有环境和权重）：
+
+```json
+{"beats": {"python": "/path/to/beat-env/bin/python", "checkpoint": "/path/to/beat_this-final0.ckpt", "timeout_seconds": 120}}
+```
+
+该工具不会自动安装依赖或下载权重。
 
 输入必须是当前工程中的 ID，不接受任意文件路径。原始输入、分离后的 target/residual、编辑输出、历史导出都可用于问答和自由评审。评审不判断该音频是否可作为当前交付；完成工具在指定导出时检查它是否匹配当前播放。
 
@@ -16,9 +30,9 @@ omni-lens 是 dsh 的音频理解插件。启动任务时不自动听音频，LL
 
 ## 工具能力与行为指导
 
-工具不要求“先分析再编辑”，也没有 `correction` 参数。LLM 可以重复生成、调整指令或继续编辑已有候选；speech skill 要求首次输入概览、任务针对性分析、采用 SAM/AuK 候选前验证目标和保留内容，以及重组后验证实际交付音频。纯数值调整核对参数和输出峰值，不机械增加转录。规则由 skill 指导，不作为结束工具中的质量门槛。
+工具不要求“先分析再编辑”，也没有 `correction` 参数。LLM 可以重复生成、调整指令或继续编辑已有候选；统一音频 skills 要求任务针对性分析、采用生成或编辑候选前验证目标和保留内容，以及重组后验证实际交付音频。纯数值调整核对参数和输出峰值，不机械增加转录。规则由 skill 指导，不作为结束工具中的质量门槛。
 
-配置 `limits.max_tool_calls` 与 `limits.max_engine_calls` 限制音频工具和引擎调用量，默认分别为 60 和 6；每轮重新计数。一次 SAM 内部候选搜索算一次引擎调用。主 Agent 与子 Agent 共用本轮音频预算；官方 skill、todo、委派工具本身不占音频预算，任务总时限仍生效。
+配置 `limits.max_tool_calls` 与 `limits.max_engine_calls` 限制音频工具和引擎调用量，默认分别为 60 和 15；每轮重新计数。一次 SAM 内部候选搜索算一次引擎调用。主 Agent 与子 Agent 共用本轮音频预算；官方 skill、todo、委派工具本身不占音频预算，任务总时限仍生效。
 
 评审标准由调用者显式提供；只问“是否更清晰”不能代表整个用户任务。完整验证应说明目标和保留项，并提供相应参考。返回 `pass`、`fail`、`uncertain` 或 `judge_error`。不再支持 purpose 参数；历史记录仍可读取。`workflow_finish` 不代替 LLM 评审。
 

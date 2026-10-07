@@ -65,7 +65,9 @@
       "tools": [
         "omni_listen",
         "omni_transcribe",
-        "omni_review"
+        "omni_review",
+        "omni_measure",
+        "omni_beats"
       ]
     },
     "workflow": {

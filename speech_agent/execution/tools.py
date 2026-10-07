@@ -5,6 +5,7 @@ import copy
 import math
 import time
 import tempfile
+import threading
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, ValidationError
@@ -39,6 +40,8 @@ class ToolExecutor:
             perception=BoundedQwenPerception(config.get('qwen',{}))
         self.engines=engines
         self.perception=perception
+        self._clients_closed = threading.Event()
+        self.beat_perception = None
         from speech_agent.perception.omni_lens import OmniLens
         self.omni=OmniLens(self)
 
@@ -57,8 +60,11 @@ class ToolExecutor:
         return self._release_clients('close')
 
     def _release_clients(self, operation):
+        self._clients_closed.set()
         errors = []
-        for client in (self.dsp_process, self.engines, self.perception):
+        for client in (self.dsp_process, self.engines, self.perception, self.beat_perception):
+            if client is None:
+                continue
             try:
                 getattr(client, operation)()
             except Exception as exc:
@@ -298,6 +304,27 @@ class ToolExecutor:
 
     def _omni_review(self,**arguments):
         return self.omni.review(**arguments)
+
+    def _omni_measure(self, **arguments):
+        return self.omni.measure(**arguments)
+
+    def _omni_beats(self, sample_id=None, render_id=None):
+        path, duration, identity = self.omni.resolve(sample_id, render_id)
+        if self.beat_perception is None:
+            from speech_agent.perception.beats import BoundedBeatPerception
+            self.beat_perception = BoundedBeatPerception(self.config.get('beats', {}))
+        # Cancellation may have happened while resolve or lazy construction was
+        # running, before the client was visible to _release_clients.
+        if self._clients_closed.is_set():
+            self.beat_perception.cancel()
+            from speech_agent.perception.qwen import PerceptionError
+            raise PerceptionError('BeatThis operation was cancelled')
+        result = self.beat_perception.analyze(path)
+        record = result | identity | {'observation_id': new_id('observation'),
+                                      'coverage_seconds': duration,
+                                      'time_coordinates': 'source_seconds'}
+        self.context.record_observation(record)
+        return copy.deepcopy(record)
 
     def _mixing_render(self):
         for previous in reversed(self.context.state['renders']):

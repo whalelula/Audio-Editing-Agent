@@ -19,6 +19,7 @@ FIELDS = {
     'limits': {'max_tool_calls', 'max_engine_calls'},
     'render_limits': {'max_duration_seconds', 'max_samples'},
     'dsp': set(),
+    'beats': {'python', 'checkpoint', 'timeout_seconds'},
     'model_services': {'enabled', 'state_dir'},
     'skills': {'core', 'directories'},
 }

@@ -57,7 +57,9 @@ def selected_tools(config):
     engines = set(enabled_engines(config))
     return tuple(tool for options in plugin_options(config).values() if options['enabled']
                  for tool in options['tools']
-                 if TOOLS[tool].model is None or TOOLS[tool].model in engines)
+                 if (TOOLS[tool].model is None or TOOLS[tool].model in engines)
+                 and (tool != 'omni_beats' or all(config.get('beats', {}).get(key)
+                                                for key in ('python', 'checkpoint'))))
 
 
 def required_engines(config):

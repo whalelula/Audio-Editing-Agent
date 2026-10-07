@@ -285,6 +285,30 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
                    'required': ['reason'],
                    'additionalProperties': False}}]
 
+_OBSERVATION_RANGE = {
+    'start_seconds': {'type': 'number', 'minimum': 0},
+    'end_seconds': {'type': 'number', 'exclusiveMinimum': 0},
+}
+_REFERENCE_RANGE = {'reference_' + key: value for key, value in _OBSERVATION_RANGE.items()}
+for _definition in _DEFINITIONS:
+    if _definition['name'] in {'omni_listen', 'omni_transcribe', 'omni_review'}:
+        _definition['input_schema']['properties'].update(_OBSERVATION_RANGE)
+    if _definition['name'] == 'omni_review':
+        _definition['input_schema']['properties'].update(_REFERENCE_RANGE)
+
+_AUDIO_IDENTITY = {'sample_id': {'type': 'string', 'minLength': 1},
+                   'render_id': {'type': 'string', 'minLength': 1}}
+_DEFINITIONS.extend([
+    {'name': 'omni_measure', 'handler': '_omni_measure', 'model': None, 'plugin': 'omni-lens',
+     'input_schema': {'type': 'object', 'properties': {
+         **_AUDIO_IDENTITY, **_OBSERVATION_RANGE, **_REFERENCE_RANGE,
+         **{'reference_' + key: value for key, value in _AUDIO_IDENTITY.items()}},
+         'required': [], 'additionalProperties': False}},
+    {'name': 'omni_beats', 'handler': '_omni_beats', 'model': None, 'plugin': 'omni-lens',
+     'input_schema': {'type': 'object', 'properties': _AUDIO_IDENTITY,
+                      'required': [], 'additionalProperties': False}},
+])
+
 TOOLS = {item['name']: ToolSpec(item['name'], item['plugin'], item['input_schema'],
                                      item['handler'], item['model']) for item in _DEFINITIONS}
 CONTRACTS = {name: spec.contract() for name, spec in TOOLS.items()}

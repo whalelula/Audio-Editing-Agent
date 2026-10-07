@@ -42,9 +42,9 @@ def call(service, name, **args):
     return service.call(name, args)
 
 
-def test_omni_catalog_has_three_tools_and_no_old_policy_arguments():
+def test_omni_catalog_has_five_tools_and_no_old_policy_arguments():
     assert {name for name, t in CATALOG.items() if t['plugin'] == 'omni-lens'} == {
-        'omni_listen', 'omni_transcribe', 'omni_review'}
+        'omni_listen', 'omni_transcribe', 'omni_review', 'omni_measure', 'omni_beats'}
     assert 'perception_describe' not in CATALOG and 'review_result' not in CATALOG
     assert all('correction' not in t['input_schema']['properties'] for t in CATALOG.values())
 
@@ -177,3 +177,154 @@ def test_prior_turn_render_is_observable_but_cannot_finish_current_turn(service)
     with pytest.raises(ValueError,match='Unknown|current|stale'):
         call(service,'workflow_finish',render_id=render['render_id'])
     second.finish({'status':'unverified','output_path':None})
+
+
+def test_range_listening_is_ephemeral_and_reports_source_coordinates(service):
+    source = service.project.original_sample_id
+    before = service.project.snapshot()
+    seen = []
+    def listen(path, question):
+        seen.append(str(path))
+        assert sf.info(path).duration == pytest.approx(.03)
+        assert '0.020000' in question
+        return {'answer': 'a click', 'windows': [{'start': 0, 'end': .03, 'text': 'a click'}],
+                'coverage_seconds': .03}
+    service.perception.listen = listen
+    result = service.omni.listen('What happens?', sample_id=source, start_seconds=.02, end_seconds=.05)
+    assert result['observed'] == {'sample_id': source, 'source_duration_seconds': .1,
+                                 'start_seconds': .02, 'end_seconds': .05, 'coverage_seconds': .03}
+    assert result['windows'][0]['start'] == pytest.approx(.02)
+    assert result['windows'][0]['end'] == pytest.approx(.05)
+    assert not Path(seen[0]).exists()
+    assert service.project.snapshot() == before
+
+
+@pytest.mark.parametrize('start,end', [(-1, .05), (.05, .05), (.06, .05), (0, .11),
+                                      (float('nan'), .05), (0, float('inf')), (True, .05), ('0', .05)])
+def test_invalid_ranges_rejected_before_perception(service, start, end):
+    for method, extra in ((service.omni.listen, {'question': 'What?'}),
+                          (service.omni.transcribe, {}),
+                          (service.omni.review, {'criteria': 'Clear?'}),
+                          (service.omni.measure, {})):
+        with pytest.raises(ValueError):
+            method(sample_id=service.project.original_sample_id, start_seconds=start, end_seconds=end, **extra)
+    assert not service.perception.calls
+
+
+def test_range_transcript_does_not_poison_full_asset_cache(service):
+    source = service.project.original_sample_id
+    service.perception.transcribe = lambda path: f'{sf.info(path).frames} frames'
+    part = service.omni.transcribe(sample_id=source, start_seconds=.02, end_seconds=.05)
+    full = service.omni.transcribe(sample_id=source)
+    assert part['transcript'] == '720 frames'
+    assert full['transcript'] == '2400 frames'
+    assert service.context.state['transcripts'][source]['transcript'] == '2400 frames'
+    assert service.omni.transcribe(sample_id=source, start_seconds=.02, end_seconds=.05) == part
+
+
+def test_review_uses_independent_reference_range(service):
+    source = service.project.original_sample_id
+    paths = []
+    def review(path, criteria, reference_path=None):
+        paths.extend([path, reference_path])
+        assert sf.info(path).duration == pytest.approx(.03)
+        assert sf.info(reference_path).duration == pytest.approx(.02)
+        assert '0.060000' in criteria and '0.010000' in criteria
+        return {'status': 'pass', 'windows': [{'start': 0, 'end': .03}], 'coverage_seconds': .03}
+    service.perception.review = review
+    result = service.omni.review('Compare', sample_id=source, start_seconds=.06, end_seconds=.09,
+                                reference_sample_id=source, reference_start_seconds=.01, reference_end_seconds=.03)
+    assert result['criteria'] == 'Compare'
+    assert result['observed']['start_seconds'] == .06
+    assert result['reference_observed']['end_seconds'] == .03
+    assert result['windows'][0]['start'] == pytest.approx(.06)
+    assert result['windows'][0]['reference_start'] == pytest.approx(.01)
+    assert result['windows'][0]['reference_end'] == pytest.approx(.03)
+    assert all(not Path(path).exists() for path in paths)
+
+
+def test_reference_bounds_require_reference_identity(service):
+    for method, extra in ((service.omni.review, {'criteria': 'Compare'}), (service.omni.measure, {})):
+        with pytest.raises(ValueError, match='reference'):
+            method(sample_id=service.project.original_sample_id, reference_start_seconds=0, **extra)
+
+
+def test_measure_is_offline_and_fit_explains_amplitude_change(service):
+    source = service.project.original_sample_id
+    service.project.update_clip(service.project.clips()[0].clip_id, gain=.5)
+    render = call(service, 'mixing_render')
+    before = service.project.snapshot()
+    result = service.omni.measure(render_id=render['render_id'], reference_sample_id=source,
+                                  start_seconds=.02, end_seconds=.08,
+                                  reference_start_seconds=.02, reference_end_seconds=.08)
+    m = result['measurements']
+    assert m['duration_seconds'] == pytest.approx(.06)
+    assert m['peak'] == pytest.approx(.05, abs=1e-4)
+    assert m['rms'] == pytest.approx(.05, abs=1e-4)
+    assert m['reference_rms'] == pytest.approx(.1)
+    assert m['aligned_gain_estimate'] == pytest.approx(.5, abs=1e-3)
+    assert m['gain_fit_residual_rms'] < 1e-6
+    assert not service.perception.calls
+    assert service.project.snapshot() == before
+
+
+def test_failed_review_reports_completed_window_coverage(service):
+    source = service.project.original_sample_id
+    service.perception.review = lambda *a, **k: {
+        'status': 'judge_error', 'windows': [{'start': 0, 'end': .01, 'status': 'pass'}]}
+    result = service.omni.review('Check', sample_id=source, start_seconds=.02, end_seconds=.06)
+    assert result['coverage_seconds'] == pytest.approx(.01)
+    assert result['observed']['coverage_seconds'] == pytest.approx(.01)
+    assert result['observed']['end_seconds'] == pytest.approx(.06)
+
+
+def test_measure_unequal_durations_does_not_invent_gain_fit(service):
+    source = service.project.original_sample_id
+    result = service.omni.measure(sample_id=source, end_seconds=.04,
+                                  reference_sample_id=source, reference_end_seconds=.05)
+    assert result['measurements']['aligned_gain_estimate'] is None
+    assert result['measurements']['gain_fit_residual_rms'] is None
+
+
+def test_subframe_range_is_rejected(service):
+    with pytest.raises(ValueError, match='frame'):
+        service.omni.transcribe(sample_id=service.project.original_sample_id,
+                                start_seconds=.00000001, end_seconds=.00000002)
+
+
+def test_real_qwen_windows_and_answer_labels_use_original_coordinates(service):
+    from speech_agent.perception.qwen import QwenPerception
+    class Transport:
+        def check_credentials(self): pass
+        def text(self, path, prompt):
+            assert 'add 0.030000s' in prompt
+            return 'A click.'
+    qwen = QwenPerception({'provider': 'remote', 'window_seconds': .01})
+    qwen.transport = Transport()
+    service.perception = qwen
+    result = service.omni.listen('Describe', sample_id=service.project.original_sample_id,
+                                 start_seconds=.03, end_seconds=.05)
+    assert [(w['start'], w['end']) for w in result['windows']] == pytest.approx([(.03, .04), (.04, .05)])
+    assert result['answer'].startswith('[0.030–0.040s]')
+    assert result['coverage_seconds'] == pytest.approx(.02)
+
+
+def test_temp_audio_removed_when_listener_raises(service):
+    seen = []
+    def listener(path, question):
+        seen.append(path)
+        raise RuntimeError('listener unavailable')
+    service.perception.listen = listener
+    with pytest.raises(RuntimeError, match='unavailable'):
+        service.omni.listen('Describe', sample_id=service.project.original_sample_id, end_seconds=.05)
+    assert seen and not Path(seen[0]).exists()
+
+
+def test_legacy_full_transcript_cache_gets_observed_metadata_without_new_asr(service):
+    source = service.project.original_sample_id
+    service.context.cache_transcript(source, {'sample_id': source, 'transcript': 'cached words', 'coverage_seconds': .1})
+    result = service.omni.transcribe(sample_id=source)
+    assert result['observed']['start_seconds'] == 0
+    assert result['observed']['end_seconds'] == .1
+    assert result['transcript'] == 'cached words'
+    assert not service.perception.calls

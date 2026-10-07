@@ -25,6 +25,8 @@ Use selecting-audio-models to choose the supported route. Provide complete expli
 
 “At 1.1 times speed” or “up two semitones” are exact Playing/DSP controls. “Make it faster jazz” is a musical intent, not automatically a fixed speed factor. For beat-synchronized additions, establish supported beat positions before arranging clips; do not substitute evenly spaced guesses for observed downbeats. A short generated layer can be reused at verified positions.
 
+When available, `omni_beats` returns BeatThis beat/downbeat estimates on the source timeline. Check the relevant rhythm with a focused local listen, especially short clips, pickups or ambiguous meter. Repeated broad listening questions are not a more precise clock. Map verified source positions through each clip's offset, position and playback rate before placing hits. Generate one isolated hit when that meets the request, trim only with supported bounds, then place it at the verified positions and review the resulting balance.
+
 ## Verify music, not just tool settings
 
 Compare the intended musical change and all protected qualities. Check complete requested lyrics, prohibited vocals/instruments, meaningful duration, beginnings/endings, transitions and artifacts. Exact tempo/key requests require evidence beyond submitted parameters. When adding layers, review the final render for rhythm, balance, duplicate original music and clipping.
