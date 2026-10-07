@@ -60,7 +60,7 @@
 | 工具名称、参数和描述 | 原生请求的独立 `tools` 字段 |
 | 用户指令与本轮工程事实 | user message，不再复制流程规则 |
 
-`skills.core` 默认 `using-sound-editing-superpowers`，`skills.directories` 默认 `["../skills/sound_editing_superpowers"]`。每轮入口添加官方 `/<技能名>` 调用；技能必须存在、可读取且允许 `user-invocable`，否则在首次模型请求前报错。只加载配置的技能目录，不自动发现个人技能目录。核心正文每轮显式加载，其他技能可由 LLM 按需调用。speech 的八个技能及分工见 [多技能协作说明](sound-editing-superpowers.md)。目录扫描支持每个直属子目录中的 `SKILL.md`；技能名使用小写字母、数字和连字符。
+`skills.core` 默认 `using-sound-editing-superpowers`，`skills.directories` 默认 `["../skills/sound_editing_superpowers"]`。每轮入口添加官方 `/<技能名>` 调用；技能必须存在、可读取且允许 `user-invocable`，否则在首次模型请求前报错。只加载配置的技能目录，不自动发现个人技能目录。核心正文每轮显式加载，其他技能可由 LLM 按需调用。三模态的十二个技能及分工见 [多技能协作说明](sound-editing-superpowers.md)。目录扫描支持每个直属子目录中的 `SKILL.md`；技能名使用小写字母、数字和连字符。
 
 同一个 Agent 根据 skill 规划和执行。官方 `todo_write` 使用 `todos: [{content, status}]`，状态为 `pending`、`in_progress`、`completed`，每次替换完整列表，最多一个进行中步骤。`run` 和 `chat` 都在终端实时显示更新；`run` 将进度写到 stderr，stdout 保持为最终 JSON 报告。原生会话保存计划历史，恢复和分叉会保留。新一轮开始时重置当前计划。todo 只记录计划，不强制音频操作顺序。
 
@@ -68,12 +68,12 @@
 
 ## 项目 JSON 与外置描述
 
-所有开关仍在项目 JSON 中配置，底层转换为官方插件参数。`config/profiles/speech.json` 只开放 SAM/AuK；`all-audio.json` 开放四个模型并使用通用 skill。默认行为与 speech 相同；本机配置保存路径、设备和凭据。例如只开放 ACE-Step 编辑，并关闭分离和音频分析：
+所有开关仍在项目 JSON 中配置，底层转换为官方插件参数。`config/profiles/speech.json` 只开放 SAM/AuK；默认配置及 `all-audio.json` 开放四个模型。所有配置使用同一协作技能体系；本机配置保存路径、设备和凭据。例如只开放 ACE-Step 编辑，并关闭分离和音频分析：
 
 ```json
 {
   "model_services": {"enabled": ["ace_step"]},
-  "skills": {"core": "audio", "directories": ["../skills/audio"]},
+  "skills": {"core": "using-sound-editing-superpowers", "directories": ["../skills/sound_editing_superpowers"]},
   "dsh": {"persona_file": "../resources/prompts/persona.md"},
   "plugins": {
     "editing": {
@@ -89,15 +89,14 @@
 }
 ```
 
-默认配置开放 speech 所需工具和独立任务控制；all-audio 配置显式开放全部模型工具。对象字段逐项覆盖；`tools` 数组整体替换，`[]` 表示不开放工具。最终目录取插件开关、工具列表和模型开关共同允许的部分；HTTP 目录、后端调用检查和 dsh 注册使用相同选择规则。禁用模型后，其默认工具正常隐藏。`run/chat` 必须保留 workflow 的 `workflow_finish`、`workflow_stop`，缺失时启动前报错。
+默认配置与 all-audio 开放全部模型工具及独立任务控制；speech 配置限制为语音相关模型。对象字段逐项覆盖；`tools` 数组整体替换，`[]` 表示不开放工具。最终目录取插件开关、工具列表和模型开关共同允许的部分；HTTP 目录、后端调用检查和 dsh 注册使用相同选择规则。禁用模型后，其默认工具正常隐藏。`run/chat` 必须保留 workflow 的 `workflow_finish`、`workflow_stop`，缺失时启动前报错。
 
 | 要修改的内容 | 默认文件 |
 | --- | --- |
 | Agent 身份说明 | `resources/prompts/persona.md` |
 | 某个插件的 system 说明 | `resources/prompts/plugins/<插件名>/system.md` |
 | 工具及参数描述 | `resources/prompts/plugins/<插件名>/tools.json` |
-| speech 的分析、最小修改和验证规则 | `skills/sound_editing_superpowers/` |
-| 全模型任务规则 | `skills/audio/SKILL.md` |
+| 三模态分析、模型选择、编辑和验证规则 | `skills/sound_editing_superpowers/` |
 | 子 Agent 身份与职责 | `resources/prompts/subagent-persona.md` |
 
 工具描述按工具名填写；参数说明通过 JSON Pointer（从参数结构根开始的路径）定位。例如：

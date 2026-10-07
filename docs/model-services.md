@@ -20,7 +20,7 @@ separation 插件提供 `sam-separation-tool`，editing 提供 `AuK-edit-tool`�
 {"model_services": {"enabled": ["ace_step"]}}
 ```
 
-run 和 chat 启动时加载 enabled 中的全部模型，即使对应工具被插件设置隐藏；所有模型就绪后才创建工程或显示输入提示。LLM 只看到配置允许的 tools。doctor 只检查服务，不自动启动。Playing 和 omni-lens 保留；空列表允许只使用播放 DSP 和听音。更改选择后重新启动 agent 会话，不会自动停止其他模型。默认 speech 配置仅启用 SAM 和 AuK；config/profiles/all-audio.json 显式启用四个模型，本机配置可覆盖。
+run 和 chat 启动时加载 enabled 中的全部模型，即使对应工具被插件设置隐藏；所有模型就绪后才创建工程或显示输入提示。LLM 只看到配置允许的 tools。doctor 只检查服务，不自动启动。Playing 和 omni-lens 保留；空列表允许只使用播放 DSP 和听音。更改选择后重新启动 agent 会话，不会自动停止其他模型。默认配置及 config/profiles/all-audio.json 启用四个模型；config/profiles/speech.json 仅启用 SAM 和 AuK，本机配置可覆盖。
 
 ## 配置与存活时间
 

@@ -13,9 +13,10 @@ from test_native_subagents import is_worker
 from test_service import service
 
 CORE = 'using-sound-editing-superpowers'
-SPECIALISTS = ('analyzing-speech', 'planning-sound-edits', 'preparing-speech-assets',
-               'arranging-audio-clips', 'reviewing-speech', 'correcting-sound-edits',
-               'finishing-sound-editing')
+SPECIALISTS = ('analyzing-audio', 'planning-sound-edits', 'preparing-audio-assets',
+               'arranging-audio-clips', 'reviewing-audio', 'correcting-sound-edits',
+               'finishing-sound-editing', 'selecting-audio-models', 'working-with-speech',
+               'working-with-sound-effects', 'working-with-music')
 BUNDLE = Path(__file__).parents[1] / 'skills/sound_editing_superpowers'
 
 
@@ -46,7 +47,7 @@ def test_worker_can_load_review_skill_with_bounded_authority(native):
         if is_worker(request):
             worker_requests.append(request)
             if len(worker_requests) == 1:
-                return ('skill', {'name': 'reviewing-speech'})
+                return ('skill', {'name': 'reviewing-audio'})
             return 'Review evidence is unavailable; no quality verdict.'
         if any(m['role'] == 'tool' for m in request['messages']):
             return 'Collected the bounded review.'
@@ -56,7 +57,7 @@ def test_worker_can_load_review_skill_with_bounded_authority(native):
     result = run_dsh('Delegate a review.', native.workspace, native.endpoint, 'fixture-token', native.config)
     assert result.returncode == 0, result.stderr + result.stdout
     assert len(worker_requests) == 2
-    assert body('reviewing-speech') in messages(worker_requests[-1])
+    assert body('reviewing-audio') in messages(worker_requests[-1])
     tools = {tool['function']['name'] for tool in worker_requests[-1]['tools']}
     assert 'skill' in tools
     assert not tools & {'playing_update', 'playing_replace', 'mixing_render', 'workflow_finish'}
@@ -78,7 +79,7 @@ def test_compaction_keeps_core_and_allows_specialist_reload(native, monkeypatch)
             return 'Current task remains open. Reload the review method before assessing new evidence.'
         ordinary.append(request)
         if len(ordinary) in (1, 3):
-            return ('skill', {'name': 'reviewing-speech'})
+            return ('skill', {'name': 'selecting-audio-models'})
         if len(ordinary) == 2:
             return ('playing_inspect', {})
         return 'Review method reloaded.'
@@ -89,5 +90,5 @@ def test_compaction_keeps_core_and_allows_specialist_reload(native, monkeypatch)
     assert result['returncode'] == 0
     assert summaries
     assert body(CORE) in messages(ordinary[-1])
-    assert body('reviewing-speech') in messages(ordinary[-1])
+    assert body('selecting-audio-models') in messages(ordinary[-1])
     assert 'TASK_BOUNDARY' in messages(ordinary[-1])

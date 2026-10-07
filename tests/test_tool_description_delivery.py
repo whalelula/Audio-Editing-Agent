@@ -78,7 +78,7 @@ def test_system_guidance_and_tool_contracts_reach_first_request(
             server.server_close()
             thread.join(timeout=5)
 
-    skill = (Path(__file__).parents[1] / 'skills/audio/SKILL.md').read_text().split('---', 2)[2].strip()
+    skill = (Path(__file__).parents[1] / 'skills/sound_editing_superpowers/using-sound-editing-superpowers/SKILL.md').read_text().split('---', 2)[2].strip()
     expected = {t['name']: {'name': t['name'], 'description': t['description'],
                            'parameters': t['input_schema']} for t in catalog}
     for request in seen:

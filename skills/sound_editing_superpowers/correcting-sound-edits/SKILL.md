@@ -9,8 +9,8 @@ Start with the failure evidence and the unchanged acceptance criteria. Record **
 
 | Finding | Useful response |
 |---|---|
-| Wrong target, incomplete wording or unsupported assumption | Return to analyzing-speech before dependent changes. |
-| Words, voice or protected sound changed by a model | Revise the specific instruction or source choice in preparing-speech-assets; prefer a pre-edit source when chaining accumulated damage. |
+| Wrong target, incomplete wording or unsupported assumption | Return to analyzing-audio before dependent changes. |
+| Words, voice, melody, instruments or protected sound changed by a model | Revise the specific instruction or source choice in preparing-audio-assets; prefer a pre-edit source when chaining accumulated damage. |
 | Duplicate content, wrong gain/bounds, misplaced or overlapping parts | Correct AudioClip references/properties in arranging-audio-clips; regeneration may be unnecessary. |
 | Service/transport/format error | Read the actual error and tool capability; retry only with a plausible resolution. Do not label this an acoustic defect. |
 | Review uncertain or unavailable | Establish the missing evidence through a suitable supported check; do not regenerate solely to avoid the assessment. |

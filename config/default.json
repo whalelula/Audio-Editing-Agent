@@ -57,7 +57,9 @@
   "model_services": {
     "enabled": [
       "sam",
-      "auk"
+      "auk",
+      "stable_audio",
+      "ace_step"
     ]
   },
   "skills": {
@@ -70,7 +72,8 @@
     "separation": {
       "enabled": true,
       "tools": [
-        "sam-separation-tool"
+        "sam-separation-tool",
+        "ACEStep-separate-tool"
       ],
       "system_file": "../resources/prompts/plugins/separation/system.md",
       "tools_file": "../resources/prompts/plugins/separation/tools.json"
@@ -78,7 +81,9 @@
     "editing": {
       "enabled": true,
       "tools": [
-        "AuK-edit-tool"
+        "AuK-edit-tool",
+        "StableAudio-edit-tool",
+        "ACEStep-edit-tool"
       ],
       "system_file": "../resources/prompts/plugins/editing/system.md",
       "tools_file": "../resources/prompts/plugins/editing/tools.json"
@@ -86,14 +91,18 @@
     "generation": {
       "enabled": true,
       "tools": [
-        "AuK-generate-tool"
+        "AuK-generate-tool",
+        "StableAudio-generate-tool",
+        "ACEStep-generate-tool"
       ],
       "system_file": "../resources/prompts/plugins/generation/system.md",
       "tools_file": "../resources/prompts/plugins/generation/tools.json"
     },
     "dsp": {
       "enabled": true,
-      "tools": ["dsp_apply"]
+      "tools": [
+        "dsp_apply"
+      ]
     },
     "playing": {
       "enabled": true,

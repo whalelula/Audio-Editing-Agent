@@ -21,7 +21,7 @@ Keep at most one main step in progress. Replace remaining steps when results cha
 
 ## Choose the scope of work
 
-Playback-only gain/rate/pitch/bounds/position normally goes directly to `arranging-audio-clips`. A processed asset needed for reuse or another model goes through DSP in `preparing-speech-assets`. Model edits and generation also prepare assets; source separation is justified by source selection or protection needs, not a mandatory first pass. Return to preparation if an arrangement or review exposes a new problem.
+Playback-only gain/rate/pitch/bounds/position normally goes directly to `arranging-audio-clips`. A processed asset needed for reuse or another model goes through DSP in `preparing-audio-assets`. Model edits and generation also prepare assets; source separation is justified by source selection or protection needs, not a mandatory first pass. Return to preparation if an arrangement or review exposes a new problem.
 
 Start with one candidate. Generate alternatives when evidence identifies a defect, a useful comparison or distinct plausible approaches worth testing. Complexity, remaining budget and expected benefit determine whether to delegate independent questions. Reserve capacity for verification and explicit completion; using the entire budget on generation can leave an unverifiable result.
 

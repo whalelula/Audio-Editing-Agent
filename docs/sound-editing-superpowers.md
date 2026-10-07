@@ -1,21 +1,33 @@
-# Speech 的多技能协作
+# Speech、sound、music 的多技能协作
 
-默认配置和 `speech` profile 使用 `skills/sound_editing_superpowers/`。入口为 `using-sound-editing-superpowers`，由 dsh 每轮显式加载；其余技能由 agent 根据当前需要调用。原来的单文件 speech skill 已替换。
+默认、`all-audio` 和 `speech` 配置统一使用 `skills/sound_editing_superpowers/`。入口为 `using-sound-editing-superpowers`，由 dsh 每轮显式加载；其余技能按需调用。默认及 all-audio 开放三类生成编辑模型和 SAM；speech 限制为 AuK/SAM。原来的单文件 audio skill 已替换，不保留旧技能别名。
 
 ## 职责
 
 | 技能 | 何时需要 |
 |---|---|
 | using-sound-editing-superpowers | 开始请求、恢复上下文、选择当前需要的方法 |
-| analyzing-speech | 理解编辑对象、台词、声音特征和未知信息 |
+| analyzing-audio | 理解编辑对象、输入角色、声音内容和未知信息 |
+| selecting-audio-models | 按目标、操作、限制和保护要求选择工具 |
+| working-with-speech | 台词、声音身份、表达、语音修复与 TTS |
+| working-with-sound-effects | 环境声、音效、声音事件与材质 |
+| working-with-music | 乐器、风格、歌曲、歌词、结构及节拍 |
 | planning-sound-edits | 修改前制定计划，或依据新证据调整计划 |
-| preparing-speech-assets | 通过模型或 DSP 制作候选素材 |
+| preparing-audio-assets | 通过模型或 DSP 制作候选素材 |
 | arranging-audio-clips | 采用素材、修改播放属性、安排时间 |
-| reviewing-speech | 判断编辑要求、保留内容及声音质量 |
+| reviewing-audio | 判断编辑要求、保留内容、覆盖范围及声音质量 |
 | correcting-sound-edits | 根据具体失败原因决定修正或停止 |
 | finishing-sound-editing | 检查实际结果，导出并明确完成或停止 |
 
 这些是可以组合的方法。一次明确的音量调整只需要简短计划、播放修改和数值验证；涉及改词及背景保留时，则可能需要转录、分离、候选评阅和重新编排。发现新问题时允许返回分析或修改计划。
+
+## 模型选择与混合内容
+
+普通语音主要使用 AuK，环境声与音效主要使用 Stable Audio，歌曲及音乐结构主要使用 ACE-Step。纯音乐操作与约束同样适合两个模型时，默认选 ACE-Step；这不是音质排名。ACE 生成至少 10 秒，短于 10 秒的音乐生成可选 Stable；ACE 的编辑没有这个生成下限。模型当前工具说明始终决定实际可调用能力。
+
+选择针对被修改的对象，不能按文件名、MMAE 标签或占比最大的模态直接决定。混合任务分别建立目标和保护内容：例如修改台词可以保留背景 residual；向音乐加入海浪可以独立生成海浪再安排播放，不必重新生成原音乐。歌词不等同普通语音，AuK 当前工具不支持歌唱歌词编辑。
+
+所有模型结果均为新素材。完整编辑结果、新声部、带有区间外原音频的局部结果、target/residual 的采用方式不同；最终组合还需要检查重复内容、时序和平衡。多输入明确哪个是目标、哪个是提供背景的来源；多轮保留已接受的工程，不能每次重建原始输入。
 
 ## 共同约定
 
@@ -40,4 +52,4 @@
 
 `tests/test_sound_skills.py` 使用真实 dsh，模拟外部 LLM，检查技能发现、按需加载、子 agent 权限和压缩后的重新加载。它不证明模型的自主编辑判断或音频质量。
 
-真实验收通过正式 CLI 执行音量调整、改词、TTS、背景处理和组合编辑五类任务。每次保留原生会话、计划、工具记录、候选、导出和完成报告；结果及限制见[验收记录](sound-editing-superpowers-validation.md)。无需创建新的调度器或评测框架。
+之前 speech 阶段的五类真实验收记录见[历史验收](sound-editing-superpowers-validation.md)。三模态验收使用正式 CLI/chat，覆盖三类模型的生成与编辑、七种模态组合、双输入和连续多轮；每次保留原生会话、计划、工具记录、候选、导出和完成报告。核心任务的实际成功、挑战任务的能力限制和仅规则检查的通过必须分别记录，不能互相替代。

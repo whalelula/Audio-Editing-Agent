@@ -4,7 +4,7 @@
 
 `setup_env.sh` 接受 `--config`、`--env-root`、`--runtime`。运行目录按显式 `--runtime`、`dsh.runtime_dir`、已记录目录、默认 `.runtime` 选择；参数与显式配置冲突时立即报错。环境根目录按 `--env-root`、当前项目已记录位置、首次 Conda 默认目录选择。主环境、模型环境和 Node 工具环境各自独立；Conda/PyPI 包使用清华镜像。模型源码从官方 HTTPS 仓库获取完整固定 commit；DSH 使用官方 npm 发布的 `@deepseek-ai/dsh@0.2.0-rc.2` 及同版本运行包，安装在独立的 `packages/dsh-0.2.0-rc.2` 目录。启动使用发布包中的编译文件，不修改官方源码。成功的 `installation.json` 是主环境、模型环境、源码及工具位置的共同依据；启动前检查模型源码、DSH 发布包及工具版本。Python 环境路径由安装记录保存；模型源码始终从项目指定目录加载。
 
-默认安装基础运行环境与 `model_services.enabled` 中的模型（默认 SAM、AuK）。`--base-only` 仅安装基础环境；`--models sam auk` 显式选择模型，可使用 registry 中的任意名称。重复执行基础或部分模型安装会保留其他已安装模型的记录。未安装且未启用的模型不影响基础功能；选择未安装模型时明确报错并给出安装命令，不自动安装。
+默认安装基础运行环境与 `model_services.enabled` 中的模型（默认 SAM、AuK、Stable Audio、ACE-Step）。`--base-only` 仅安装基础环境；`--models sam auk` 显式选择模型，可使用 registry 中的任意名称。重复执行基础或部分模型安装会保留其他已安装模型的记录。未安装且未启用的模型不影响基础功能；选择未安装模型时明确报错并给出安装命令，不自动安装。
 
 普通首次安装不要求权重或 API 密钥已经到位。安装完成后填写本机配置，再执行 `./run doctor`。缺权重与安装失败是不同状态；doctor 返回非零并列出具体缺项，不代表安装程序需要下载权重。
 

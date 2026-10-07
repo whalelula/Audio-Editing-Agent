@@ -16,7 +16,7 @@
 | `config/` | 默认、本机与 profile 配置 |
 | `resources/prompts/` | persona、工具说明、模型 PE 文本 |
 | `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
-| `skills/sound_editing_superpowers/`、`skills/audio/` | 语音专用与通用音频任务规则 |
+| `skills/sound_editing_superpowers/` | 三模态共享方法、模态专长及模型选择规则 |
 
 音频工程只管理音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
 

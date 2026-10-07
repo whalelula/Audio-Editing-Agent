@@ -8,9 +8,9 @@
     ]
   },
   "skills": {
-    "core": "audio",
+    "core": "using-sound-editing-superpowers",
     "directories": [
-      "../../skills/audio"
+      "../../skills/sound_editing_superpowers"
     ]
   },
   "dsh": {
@@ -45,7 +45,9 @@
     },
     "dsp": {
       "enabled": true,
-      "tools": ["dsp_apply"]
+      "tools": [
+        "dsp_apply"
+      ]
     },
     "playing": {
       "enabled": true,

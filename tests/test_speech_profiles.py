@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.mark.parametrize('profile,engines,core', [
     ('speech', {'sam', 'auk'}, 'using-sound-editing-superpowers'),
-    ('all-audio', {'sam', 'auk', 'stable_audio', 'ace_step'}, 'audio'),
+    ('all-audio', {'sam', 'auk', 'stable_audio', 'ace_step'}, 'using-sound-editing-superpowers'),
 ])
 def test_profile_selects_effective_tools_and_core(profile, engines, core):
     config = load_settings(ROOT/'config/profiles'/f'{profile}.json')
@@ -28,9 +28,13 @@ def test_profile_selects_effective_tools_and_core(profile, engines, core):
     assert (root/'SKILL.md').is_file() or (root/core/'SKILL.md').is_file()
 
 
-def test_default_load_is_speech_without_other_model_requirements():
+def test_default_load_exposes_all_modalities_with_the_shared_bundle():
     config = load_settings()
-    assert set(required_engines(config)) == {'sam', 'auk'}
+    assert set(required_engines(config)) == {'sam', 'auk', 'stable_audio', 'ace_step'}
+    tools = {t['name'] for t in described_tools(config)}
+    assert {'AuK-edit-tool', 'AuK-generate-tool', 'StableAudio-edit-tool',
+            'StableAudio-generate-tool', 'ACEStep-edit-tool', 'ACEStep-generate-tool',
+            'sam-separation-tool', 'ACEStep-separate-tool'} <= tools
     assert skill_options(config)[0] == 'using-sound-editing-superpowers'
 
 

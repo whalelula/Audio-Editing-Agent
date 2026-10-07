@@ -30,7 +30,7 @@ export DEEPSEEK_API_KEY='你的密钥'
 
 安装使用固定的官方 `@deepseek-ai/dsh@0.2.0-rc.2` 编译发布包，以及按需选择的 AuK、SAM、Stable Audio 3、ACE-Step 与固定 Qwen 插件，模型使用独立 Conda 环境。发布包、模型源码、工具和安装记录保存在 `.runtime`；权重由用户准备。默认环境位于当前 Conda 安装的 `envs` 下，可用 `./scripts/setup_env.sh --env-root /your/envs` 指定位置。之后 `./run` 使用已记录的环境，不依赖终端当前激活的 Python。无参数重复安装沿用上次成功安装的位置，不另建默认同名环境。
 
-默认安装基础环境与 enabled 模型（默认 SAM/AuK），也可以只安装基础环境或显式增加模型：
+默认安装基础环境与 enabled 模型（默认 SAM/AuK/Stable Audio/ACE-Step），也可以只安装基础环境或显式增加模型：
 
 ```bash
 ./scripts/setup_env.sh --base-only
@@ -86,16 +86,16 @@ export DEEPSEEK_API_KEY='你的密钥'
 
 模型默认值和配置类型由 `speech_agent/models/registry.py` 定义，`config/default.json` 保存其余默认设置；`config/local.json` 自动加载且不纳入 Git。额外的 `--config /path/override.json` 在本机配置之后覆盖。先合并最终值，再解析路径；相对路径以填写该值的文件所在目录为基准，支持 `~` 和环境变量。只检查当前命令需要的模型路径，未使用的模型占位符不阻止运行；未知配置字段会报错。
 
-`plugins.<插件名>.enabled` 控制插件，`tools` 选择该插件中的工具；工具还必须被 `model_services.enabled` 允许。插件说明与工具描述位于 `resources/prompts/plugins/<插件名>/`，Agent 身份说明位于 `resources/prompts/persona.md`，speech 使用 [sound editing superpowers](docs/sound-editing-superpowers.md) 的八个协作技能，位于 `skills/sound_editing_superpowers/`，通用音频规则位于 `skills/audio/SKILL.md`。配置格式、描述修改示例及官方 skills 加载方式见 [dsh 配置说明](docs/dsh.md)。
+`plugins.<插件名>.enabled` 控制插件，`tools` 选择该插件中的工具；工具还必须被 `model_services.enabled` 允许。插件说明与工具描述位于 `resources/prompts/plugins/<插件名>/`，Agent 身份说明位于 `resources/prompts/persona.md`。speech、环境声/音效、music 及混合任务统一使用 [sound editing superpowers](docs/sound-editing-superpowers.md) 的十二个协作技能，位于 `skills/sound_editing_superpowers/`。配置格式、描述修改示例及官方 skills 加载方式见 [dsh 配置说明](docs/dsh.md)。
 
-默认 `speech` 仅启用 SAM-Audio 和 AuK，不要求 SA3/ACE-Step 在线。需要全部模型时显式选择：
+默认配置及 `all-audio` 开放 SAM-Audio、AuK、Stable Audio 和 ACE-Step。仅需语音工具时可选择 `speech`，不要求 Stable Audio/ACE-Step 在线：
 
 ```bash
-./run --config config/profiles/all-audio.json chat
-./run --config config/profiles/all-audio.json models start
+./run --config config/profiles/speech.json chat
+./run --config config/profiles/speech.json models start
 ```
 
-两套配置分别指定模型工具和 skill 目录。本机路径、设备和凭据保留在 `local.json`。两者均启用 omni-lens、Playing 和前台子 Agent；默认并行两个子任务，主 Agent 收齐结果后继续。终端 `/fork` 复制独立会话，与任务委派 `subagent_fork` 不同。
+这些配置使用同一技能目录，通过工具和模型开关限制实际能力。本机路径、设备和凭据保留在 `local.json`。均启用 omni-lens、Playing 和前台子 Agent；默认并行两个子任务，主 Agent 收齐结果后继续。终端 `/fork` 复制独立会话，与任务委派 `subagent_fork` 不同。
 
 完整模型文件：
 

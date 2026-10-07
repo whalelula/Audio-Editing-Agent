@@ -1,6 +1,6 @@
 ---
 name: finishing-sound-editing
-description: Use when the main speech task is ready for delivery, needs an explicit no-change result, or must stop because requirements cannot be met or verified.
+description: Use when the main audio task is ready for delivery, needs an explicit no-change result, or must stop because requirements cannot be met or verified.
 ---
 
 # Finish the actual request
@@ -20,7 +20,7 @@ Check the current request and plan: hard requirements supported by evidence, int
 
 Check output duration, peak and over_full_scale. Render adds no normalization or limiting; do not hide over-range samples or silently change a requested exact gain. If clipping avoidance is a hard criterion, resolve that conflict or stop. Soft limitations must not be presented as a fully achieved improvement.
 
-When arrangement affects balance or timing, use reviewing-speech on the final audio. If playback changes after review/export, refresh the affected evidence and render before finishing. A stale render or unchanged original Playlist cannot stand in for a newly created asset. Workflow tools do not render or review for you.
+When arrangement affects balance or timing, use reviewing-audio on the final audio. If playback changes after review/export, refresh the affected evidence and render before finishing. A stale render or unchanged original Playlist cannot stand in for a newly created asset. Workflow tools do not render or review for you.
 
 Summarize what changed, what was checked, the delivered render or asset IDs, and any material limitation. Do not claim to have heard or verified something without matching evidence. Complete the plan according to the actual outcome; ending with prose alone leaves the task incomplete.
 
