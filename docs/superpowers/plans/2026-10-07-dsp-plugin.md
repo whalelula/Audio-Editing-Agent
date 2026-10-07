@@ -34,10 +34,10 @@
 
 **Interfaces:** AudioClip.source_end and a shared source-bound duration helper; process_sample operates on AudioSample with existing playback parameters and optional output format. render_clip delegates without changing processing order.
 
-- [ ] Write tests for trimming, derived duration, legacy loading, nullable reset, replacement validation, rounding and actual DSP output.
-- [ ] Run tests and observe missing-feature failures.
-- [ ] Implement bounds, serialization, shared processing and output validation.
-- [ ] Run focused audio tests; correct only assertions invalidated by the new optional field.
+- [x] Write tests for trimming, derived duration, legacy loading, nullable reset, replacement validation, rounding and actual DSP output.
+- [x] Run tests and observe missing-feature failures.
+- [x] Implement bounds, serialization, shared processing and output validation.
+- [x] Run focused audio tests; correct only assertions invalidated by the new optional field.
 
 ### Task 2: DSP execution and cancellation
 
@@ -45,10 +45,10 @@
 
 **Interfaces:** Cancellable DSP runner with timeout and optional injection into Project render/export. ToolExecutor owns one runner per turn and cancels/closes it alongside clients. dsp_apply imports a completed FLOAT WAV, records operation and returns the declared metadata.
 
-- [ ] Write failing tests for tool output, unchanged Playlist/source, provenance, limits, budgets and cancelled/failed execution.
-- [ ] Write a controlled real-child test for cancellation and timeout cleanup.
-- [ ] Implement tool and shared subprocess cancellation, preserving direct Python use without execution dependencies.
-- [ ] Run focused execution and audio tests.
+- [x] Write failing tests for tool output, unchanged Playlist/source, provenance, limits, budgets and cancelled/failed execution.
+- [x] Write a controlled real-child test for cancellation and timeout cleanup.
+- [x] Implement tool and shared subprocess cancellation, preserving direct Python use without execution dependencies.
+- [x] Run focused execution and audio tests.
 
 ### Task 3: Plugin integration, guidance and complete verification
 
@@ -56,8 +56,15 @@
 
 **Interfaces:** dsp domain and dsp_apply visible in effective catalog; playing_add/update accept source_end; descriptions correspond exactly to input schemas.
 
-- [ ] Write failing catalog/profile tests and a real DSH + mocked LLM flow covering DSP, Playing and rendering.
-- [ ] Register plugin, update descriptions/configuration/skills, and correct the existing playing_add source_id mismatch.
-- [ ] Correct stale test max_tokens=8192 to verify actual configuration; do not change configured 32768.
-- [ ] Run Node typecheck/build in private SDK, full Python suite, git diff checks, and independent branch review; fix substantive findings and verify again.
-- [ ] Commit the completed implementation locally; do not merge or push.
+- [x] Write failing catalog/profile tests and a real DSH + mocked LLM flow covering DSP, Playing and rendering.
+- [x] Register plugin, update descriptions/configuration/skills, and correct the existing playing_add source_id mismatch.
+- [x] Correct stale test max_tokens=8192 to verify actual configuration; do not change configured 32768.
+- [x] Run Node typecheck/build in private SDK, full Python suite, git diff checks, and independent branch review; fix substantive findings and verify again.
+- [x] Commit the completed implementation locally; do not merge or push.
+
+## Verification result
+
+- Full Python suite: 875 passed, 1 skipped, 2 existing dependency deprecation warnings (442.97s). The skipped SAM module requires PyTorch in its separate Conda environment.
+- Native DSH integration used a simulated LLM endpoint; DSP audio processing and child-process cancellation tests used real local execution.
+- Node typecheck and plugin build passed in the isolated SDK.
+- Independent review finding on mixed-rate, subframe Clips was fixed and verified for add/update/replace; original worktree remains clean.

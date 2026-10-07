@@ -36,6 +36,10 @@
         "AuK-generate-tool"
       ]
     },
+    "dsp": {
+      "enabled": true,
+      "tools": ["dsp_apply"]
+    },
     "playing": {
       "enabled": true,
       "tools": [

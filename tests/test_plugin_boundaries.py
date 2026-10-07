@@ -12,12 +12,13 @@ V1=Path(__file__).resolve().parents[1]
 
 def test_audio_and_workflow_plugins_have_disjoint_tool_ownership():
     groups={name:{t['name'] for t in TOOLS if t['plugin']==name} for name in {t['plugin'] for t in TOOLS}}
-    assert set(groups)=={'separation','editing','generation','playing','omni-lens','workflow'}
+    assert set(groups)=={'separation','editing','generation','dsp','playing','omni-lens','workflow'}
     assert groups['separation']=={'sam-separation-tool','ACEStep-separate-tool'}
     assert groups['editing']=={'AuK-edit-tool','StableAudio-edit-tool','ACEStep-edit-tool'}
     assert groups['generation']=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool'}
     assert groups['playing']=={'playing_inspect','playing_add','playing_update','playing_remove','playing_replace','mixing_render'}
     assert groups['workflow']=={'workflow_finish','workflow_stop'}
+    assert groups['dsp']=={'dsp_apply'}
     assert len(CATALOG)==len(TOOLS)
 
 
@@ -36,8 +37,8 @@ def test_launch_profiles_register_separation_and_playing_before_agent_runs(tmp_p
     launcher=importlib.util.module_from_spec(spec);spec.loader.exec_module(launcher)
     rows=launcher.build_profile(Path('/source'), V1/'dsh_plugins','test')[0]['insert']
     plugins=[Path(r['name']).parent.name for r in rows if str(V1/'dsh_plugins') in r['name']]
-    assert set(plugins)=={'separation','editing','generation','playing','omni-lens','task-context','workflow','subagent-context','session-control'}
-    assert len(plugins)==9
+    assert set(plugins)=={'separation','editing','generation','dsp','playing','omni-lens','task-context','workflow','subagent-context','session-control'}
+    assert len(plugins)==10
     profile=tmp_path/'profile.yml'
     launcher._write_profile(profile,[{'insert':rows}],tmp_path)
     text=profile.read_text()

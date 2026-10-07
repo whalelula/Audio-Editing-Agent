@@ -44,7 +44,7 @@ export DEEPSEEK_API_KEY='你的密钥'
 - `output.wav`：明确完成的当前导出，浮点 WAV，不自动归一化；纯分析或 workflow_stop 可无此文件。
 - `report.json`：完成状态、峰值、输出路径及可选评审结果。
 - `project.json`、`assets/`：工程状态，以及原始和所有衍生资产。
-- `operations.jsonl`：每次成功模型操作的输入、输出关系与必要生成参数，不自动进入 LLM 上下文。
+- `operations.jsonl`：每次成功模型或 DSP 操作的输入、输出关系与必要参数，不自动进入 LLM 上下文。
 - `renders/`：每次混合导出的候选。
 - `turns/<id>/`：独立轮次的预算、观察、评审、状态和执行记录；DSH 原生会话由会话协调层保存，模型服务日志位于安装目录的 `model-services/` 中。
 - `runtime-config.json`、`environment.json`：不含密钥的运行配置、代码及依赖版本。
@@ -125,23 +125,25 @@ SAM 默认开启自动时间定位（`sam.predict_spans=true`），逐个生成 
 
 Qwen 每次完整描述、转写或评审默认最多 600 秒（`qwen.total_timeout_seconds`），包含全部窗口和格式修复（cloud 还包括官方网络重试，remote 不自动重试网络请求）。超时会终止对应进程并记录错误，不触发音频重新生成。
 
-## 五个插件的边界
+## 插件边界
 
 | 插件 | 能力 |
 | --- | --- |
 | separation | `ACEStep-separate-tool` 提取音乐声部；`sam-separation-tool` 返回配套 target/residual，只生成新资产 |
 | editing | `ACEStep-edit-tool` 编辑音乐；`AuK-edit-tool` 编辑语音；`StableAudio-edit-tool` 变换、局部重生成或续写音乐与音效，只生成新资产 |
 | generation | `ACEStep-generate-tool` 生成音乐与歌曲；`AuK-generate-tool` 生成语音；`StableAudio-generate-tool` 生成音乐与音效，只生成新资产 |
-| playing | 管理 Playlist 中的 AudioClip；调整播放属性；通过 `mixing_render` 求和导出，并提供任务结束工具 |
+| dsp | `dsp_apply` 按素材起终点、增益、速度和音高生成新 AudioSample，不改变播放 |
+| playing | 管理 Playlist 中的 AudioClip；调整播放范围及属性；通过 `mixing_render` 求和导出 |
+| workflow | `workflow_finish` 明确完成，`workflow_stop` 明确停止 |
 | omni-lens | 按需音频问答、转录、自由评审与最终任务评审 |
 
-五个音频 dsh 插件调用同一个 Python 服务，不各自保存工程。omni-lens 通过配置选择远端服务或官方 Qwen 云端插件。
+音频 dsh 插件调用同一个 Python 服务，不各自保存工程。omni-lens 通过配置选择远端服务或官方 Qwen 云端插件。
 
-- AudioSample 只保存音频数据、采样率、文件路径和 ID；声道数与时长由音频计算。不保存类别或操作历史，内容判断由 omni-lens 提供。新工程格式为 v4，旧工程不会自动迁移。
-- AudioClip 是播放实例；不定义 arrangement track。`duration = (source.duration - source_offset) / playback_rate`，不可直接赋值。
+- AudioSample 只保存音频数据、采样率、文件路径和 ID；声道数与时长由音频计算。不保存类别或操作历史，内容判断由 omni-lens 提供。新工程格式为 v5；已有 v5 记录缺少播放终点时按素材末尾处理。
+- AudioClip 是播放实例；不定义 arrangement track。`duration = (有效终点 - source_offset) / playback_rate`，不可直接赋值。`source_end` 是原素材内的秒数，默认 `None` 表示素材末尾；必须晚于起点且不超过素材时长。
 - `gain` 是线性幅度倍率，`0.5` 是半幅、约 −6.02 dB。不支持包络或自动化；`position` 保存在 AudioClip 中，Playlist 管理 Clip。多个 Clip 可引用同一资产，独立调整播放属性。
 - 分离结果进入播放时，使用原子替换移除原始播放实例，原始资产仍在库中。
-- 不切割短语，不让其他片段随编辑时长自动移动。变调不变速，变速不变调。
+- 支持按明确素材时间裁切；转录本身不提供可靠的逐词时间。其他片段不会随编辑时长自动移动。变调不变速，变速不变调。
 - 每个工程一个 Playlist，保存片段引用及输出格式。片段可以重叠，重叠部分相加、间隔为静音；没有轨道数限制、Mixer 或 master gain。
 - LLM 可重复编辑和评审，无需修正标志。默认每任务最多 60 次音频工具调用、6 次引擎调用；官方 skill、todo 工具不计入音频预算，整个任务仍受总时限约束。最小修改和重试策略由 skill 指导。
 - 支持 libsndfile 可读的单/双声道输入。有输入录音时，输出沿用其采样率和声道布局；纯文本/仅参考音频任务由首次放入 Playlist 的资产确定输出格式；模型资产保留原生格式，播放时转换。浮点输出可保留超过满幅的峰值，报告会标记，不私自降低音量。
@@ -149,15 +151,15 @@ Qwen 每次完整描述、转写或评审默认最多 600 秒（`qwen.total_time
 
 ## 工程格式
 
-`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，播放时才执行 DSP。`project.json` 使用 `version: 4`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出和评审不能用于完成当前任务。
+`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 5`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出和评审不能用于完成当前任务。
 
 非空 Playlist 从时间零导出到最后一个片段结束。移除全部片段后，导出与本轮开始时播放内容等长的静音；单次任务沿用输入时长。这个备用时长保存在 `playlist.empty_duration`，不影响非空 Playlist 的长度。没有初始音频的空工程不能导出。
 
-`operations.jsonl` 每行对应一次成功的模型操作，SAM target/residual 共用一条；普通导入和 DSP 调整不新增此记录。来源关系用于 Python 评审查找输入和声音参考。已有 SAM 详细追踪文件只保存相对路径引用；不重复保存候选列表、音频属性或工程快照。操作记录在失败轮次后保留，随会话分支复制。
+`operations.jsonl` 每行对应一次成功的模型或 DSP 素材处理，SAM target/residual 共用一条；普通导入和 Playing 渲染不新增此记录。DSP 记录输入素材、实际参数、输出素材和所属轮次。来源关系用于 Python 评审查找输入和声音参考。已有 SAM 详细追踪文件只保存相对路径引用；不重复保存候选列表、音频属性或工程快照。操作记录在失败轮次后保留，随会话分支复制。
 
 `playing_inspect` 不返回操作历史。模型工具只返回资产 ID、时长、操作类型和安排播放必需的信息；完整生成参数不进入工具结果。dsh 仍保存它实际收到的对话与工具消息。
 
-旧工程不迁移，也不会被自动改写。打开旧格式会提示新建工程；需要复用时，将旧 `output.wav` 作为新任务的输入。
+已有 v5 工程缺少 `source_end` 时按素材末尾读取，不自动改写文件。更早的工程格式不迁移，打开时会提示新建工程；需要复用时，将旧 `output.wav` 作为新任务的输入。
 
 ## 固定版本与测试
 

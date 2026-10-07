@@ -119,10 +119,18 @@ class Project:
     def add_clip(self, source_id: str, **properties) -> AudioClip:
         clip = AudioClip(source=self.sample(source_id), clip_id=new_id('clip'), **properties)
         with self.lock:
+            self._validate_clip_output(clip)
             self.playlist.set_initial_format(clip.source)
             self.playlist.clips[clip.clip_id] = self._clip_record(clip)
             self.save('clip_added', {'clip_id': clip.clip_id})
         return clip
+
+    def _validate_clip_output(self, clip: AudioClip) -> None:
+        sample_rate = self.playlist.sample_rate
+        if sample_rate is None:
+            sample_rate = clip.source.sample_rate
+        if round(clip.duration * sample_rate) <= 0:
+            raise ValueError('Clip must contain at least one output frame at the Playlist sample rate')
 
     def update_clip(self, clip_id: str, **properties) -> AudioClip:
         allowed = {'source_id', 'position', 'source_offset', 'source_end', 'gain', 'playback_rate', 'pitch_semitones'}
@@ -133,6 +141,7 @@ class Project:
             if 'source_id' in properties:
                 properties['source'] = self.sample(properties.pop('source_id'))
             updated = replace(clip, **properties)
+            self._validate_clip_output(updated)
             self.playlist.clips[clip_id] = self._clip_record(updated)
             self.save('clip_updated', {'clip_id': clip_id, 'attributes': list(properties)})
         return updated
@@ -147,6 +156,8 @@ class Project:
         with self.lock:
             old = self.clip(clip_id)
             replacements = [replace(old, source=self.sample(s), clip_id=new_id('clip')) for s in source_ids]
+            for clip in replacements:
+                self._validate_clip_output(clip)
             del self.playlist.clips[clip_id]
             for clip in replacements:
                 self.playlist.clips[clip.clip_id] = self._clip_record(clip)

@@ -91,6 +91,10 @@
       "system_file": "../resources/prompts/plugins/generation/system.md",
       "tools_file": "../resources/prompts/plugins/generation/tools.json"
     },
+    "dsp": {
+      "enabled": true,
+      "tools": ["dsp_apply"]
+    },
     "playing": {
       "enabled": true,
       "tools": [

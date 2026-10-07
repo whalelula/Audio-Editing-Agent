@@ -117,7 +117,7 @@ def test_native_turns_resume_and_fork(tmp_path, monkeypatch):
         assert 'Second user turn' in json.dumps(seen[-1])
         assert 'Third user turn' not in json.dumps(seen[-1])
         assert seen[0]['model']=='deepseek-flash'
-        assert seen[0]['max_tokens']==8192
+        assert seen[0]['max_tokens']==config['dsh']['max_tokens']
         assert {'playing_inspect','todo_write','skill'} <= {t['name'] for t in seen[0]['tools']}
     finally:
         server.shutdown(); server.server_close()

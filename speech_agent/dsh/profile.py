@@ -13,7 +13,8 @@ from speech_agent.dsh.task_context import skill_options
 V1 = Path(__file__).resolve().parents[2]
 
 READY_SERVICES = {'separation': 'speechSeparationReady', 'editing': 'speechEditingReady',
-                  'generation': 'speechGenerationReady', 'playing': 'speechPlayingReady',
+                  'generation': 'speechGenerationReady', 'dsp': 'speechDspReady',
+                  'playing': 'speechPlayingReady',
                   'omni-lens': 'omniLensReady', 'workflow': 'speechWorkflowReady'}
 
 

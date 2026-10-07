@@ -79,7 +79,6 @@ class ToolExecutor:
         except ValidationError as exc:
             raise ValueError(f'Invalid {name} arguments: {exc.message}') from None
         with self.project.lock:
-            self.dsp_process.check_cancelled()
             run=self.context.state
             if run.get('stopped') and name not in {'playing_inspect'}:
                 raise ValueError('Workflow is stopped; no further operations are allowed')

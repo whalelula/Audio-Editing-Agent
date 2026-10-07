@@ -21,7 +21,7 @@ def test_profile_is_audio_only(tmp_path):
     names = [row['name'] for row in rows]
     assert not any('bash' in name or 'tool-fs' in name or 'user-question' in name for name in names)
     assert {name for name in names if name.startswith('/plugins/')} == {
-        '/plugins/separation/index.js', '/plugins/editing/index.js',
+        '/plugins/separation/index.js', '/plugins/editing/index.js', '/plugins/dsp/index.js',
         '/plugins/playing/index.js', '/plugins/omni-lens/index.js', '/plugins/generation/index.js',
         '/plugins/task-context/index.js', '/plugins/session-control/index.js', '/plugins/workflow/index.js', '/plugins/subagent-context/index.js',
     }

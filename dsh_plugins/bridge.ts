@@ -9,6 +9,7 @@ declare module '@deepseek-ai/cordis' {
     omniLensReady: true
     speechEditingReady: true
     speechGenerationReady: true
+    speechDspReady: true
     speechPlayingReady: true
     speechWorkflowReady: true
     speechSeparationReady: true

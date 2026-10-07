@@ -80,7 +80,7 @@ def test_real_controller_loop_calls_audio_backend_and_persists_session(tmp_path,
             config['dsh'].pop('reasoning_effort', None)
         else:
             config['dsh']['reasoning_effort'] = effort
-        config['plugins'] = {name: {'enabled': False} for name in ('editing','generation','separation','omni-lens')}
+        config['plugins'] = {name: {'enabled': False} for name in ('editing','generation','separation','dsp','omni-lens')}
         config['plugins']['playing'] = {'tools': ['playing_update','mixing_render']}
         config['dsh']['base_url']=endpoint+'/v1'
         result = module.run_dsh('Set gain to two.', tmp_path, endpoint, 'local-tool-token', config,

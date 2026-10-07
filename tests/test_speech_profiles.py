@@ -18,7 +18,7 @@ def test_profile_selects_effective_tools_and_core(profile, engines, core):
     assert set(required_engines(config)) == engines
     tools = {t['name'] for t in described_tools(config)}
     assert {'sam-separation-tool', 'AuK-edit-tool', 'AuK-generate-tool',
-            'workflow_finish', 'omni_listen', 'mixing_render'} <= tools
+            'workflow_finish', 'omni_listen', 'mixing_render', 'dsp_apply'} <= tools
     assert ('ACEStep-edit-tool' in tools) == ('ace_step' in engines)
     assert ('StableAudio-edit-tool' in tools) == ('stable_audio' in engines)
     name, directories = skill_options(config)

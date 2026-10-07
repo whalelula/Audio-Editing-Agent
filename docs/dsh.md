@@ -40,7 +40,9 @@
 
 ## 插件与权限
 
-五个音频插件为 separation、editing、generation、playing、omni-lens。playing 提供片段操作和 `mixing_render`；独立 workflow 插件提供 `workflow_finish` 和 `workflow_stop`；三个模型能力插件分别提供对应的 SAM、AuK、Stable Audio 和 ACE-Step 工具；omni-lens 提供听音、转录和可选评审。每个插件只注册配置允许且归属自己的工具。两种入口只等待实际启用的插件；没有可用工具的插件不会加载。
+音频插件为 separation、editing、generation、dsp、playing、omni-lens。dsp 提供 `dsp_apply`，把裁切、增益、速度和音高变化固定到新素材，不修改 Playlist；playing 提供片段操作和 `mixing_render`，支持素材起点与终点。独立 workflow 插件提供 `workflow_finish` 和 `workflow_stop`；三个模型能力插件分别提供对应的 SAM、AuK、Stable Audio 和 ACE-Step 工具；omni-lens 提供听音、转录和可选评审。每个插件只注册配置允许且归属自己的工具。两种入口只等待实际启用的插件；没有可用工具的插件不会加载。
+
+默认、speech 和 all-audio 配置均启用 DSP。设置 `plugins.dsp.enabled=false` 可隐藏并禁止其公开工具，Playing 的底层处理不受影响。DSP 不依赖模型服务，只消耗普通音频工具调用额度。子 Agent 可生成 DSP 候选，不能修改 Playing。
 
 工具通过仅监听本机的 Python 服务调用，携带本次运行的授权 token。模型只能使用已有项目资产 ID，不能访问任意文件。主 Agent 独占播放修改和任务结束权限，子 Agent 只能分析、评审或产生候选资产。
 

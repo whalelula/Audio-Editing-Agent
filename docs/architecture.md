@@ -18,7 +18,7 @@
 | `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
 | `skills/speech/`、`skills/audio/` | 语音专用与通用音频任务规则 |
 
-音频工程只管理音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
+音频工程只管理音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
 
 `SessionCoordinator` 协调音频工程与官方 DSH 会话；`SessionStore` 只处理目录、元数据和锁。会话切换保留同一个 DSH 进程与 HTTP 后端，调用通过会话 ID 和代次校验，过期调用不能写入新工程。独立 fork 与会话拥有的子 Agent 采用不同删除规则。
 
@@ -38,6 +38,14 @@ print(result['path'])
 
 该目录必须为新目录或空目录。原素材保留，播放属性在导出时生效。也可直接构造 `AudioSample`、`AudioClip`、`Playlist`，通过 `render_clip` / `render_clips` 得到数组；不需要工程或 Agent。
 
+`source_offset` 与可选的 `source_end` 都是原素材内的秒数，先截取该范围，再变速、变调。`source_end=None` 表示素材末尾，也可用于取消已有尾部裁切。时长为 `(有效终点 - source_offset) / playback_rate`；`position` 单独表示 Playlist 上的开始位置。旧版 v5 记录缺少 `source_end` 时按 `None` 读取。
+
+```python
+project.update_clip(clip.clip_id, source_offset=2, source_end=6, gain=0.5)
+```
+
+DSP 插件的 `dsp_apply` 将这些处理固定到新的 AudioSample；Playing 修改属性则只影响播放。两者共用 `process_sample`，保持原采样率、声道数及浮点幅值，不自动归一化。直接调用 `process_sample(sample, source_offset=2, source_end=6, gain=2)` 可得到数组；变速、变调还需提供安装记录中的 `ffmpeg_path`。DSP 不依赖 Agent，也不计入模型调用额度。
+
 工具 API 使用明确的轮次上下文，同样不启动 DSH：
 
 ```python
@@ -53,6 +61,10 @@ try:
 finally:
     executor.close()
 ```
+
+用 `executor.call('dsp_apply', {'sample_id': sample_id, 'source_end': 3, 'gain': 2})` 生成新素材，不改变 Playlist。替换播放源时，`playing_update` 可同时设置 `source_id` 和新的播放属性，避免重复应用素材中已固定的效果；`playing_replace` 保留原属性，新素材不足以容纳原起终点时整次失败。
+
+`audio/process.py` 管理 FFmpeg 的超时、取消与进程回收。ToolExecutor 为每轮持有独立处理实例，取消不等待工程锁；正在执行的工具退出后，原有轮次机制才恢复 Playlist。直接 Python 渲染也会在异常或中断时回收子进程。禁用公开 DSP 插件不影响 Playing 使用底层处理。
 
 模型客户端 `speech_agent.models.EngineManager` 可直接连接已经启动的模型服务，不启动 DSH。`close()` 只关闭本次客户端；模型加载、借用与退出归 `models.lifecycle.prepared_model_services` 管理。真实验证入口见 [模型验证](model-validation.md)。
 

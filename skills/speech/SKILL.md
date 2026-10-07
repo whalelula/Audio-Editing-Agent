@@ -1,6 +1,6 @@
 ---
 name: speech
-description: Use when analyzing, editing, separating or generating speech with SAM-Audio, AuK, Playing and omni-lens.
+description: Use when analyzing, editing, separating or generating speech with SAM-Audio, AuK, DSP, Playing and omni-lens.
 ---
 
 Complete the user's speech request autonomously. Resolve uncertainty with tools; if essential information remains unknown, explicitly stop with the reason. Do not ask for human intervention within a run. Use only enabled tools. A tool's successful execution is not evidence that the requested audio change succeeded.
@@ -8,6 +8,8 @@ Complete the user's speech request autonomously. Resolve uncertainty with tools;
 ## Plan and update
 
 Before modifying audio or playback, use `todo_write` to record analysis, the intended change, preservation constraints and verification. Keep at most one main step in progress. Update the full plan as evidence changes; do not follow a fixed sequence regardless of findings. Simple tasks need short plans. Metadata supplied with the request is already known; inspect only missing facts.
+
+Organize substantive edits into asset preparation, then playback arrangement and delivery. Model tools and DSP prepare AudioSamples; Playing creates or updates AudioClips and renders the Playlist. These are planning stages, not a gate: return to asset preparation when new evidence requires it. Playback-only changes may start directly with Playing. The input already has a default Clip, and a later turn retains its existing Playlist; inspect and update those instances rather than blindly adding duplicates.
 
 ## Analyze the request and audio
 
@@ -37,24 +39,29 @@ Use native `subagent` for fresh context or `subagent_fork` for completed-turn hi
 
 The parent authors each prompt with: **current user request; target and reference IDs; protected content; existing evidence and uncertainties; bounded subtask; required return fields**. A fork excludes the current unfinished turn, so explicitly include its new request and observations. Return fields are findings, evidence IDs, candidate IDs, verification status and unresolved limitations. Ask workers to load `speech` when they need its detailed analysis rules.
 
-Workers may use omni-lens and SAM/AuK to create candidates. Workers return their findings in text; they do not alter Playing, export, or call workflow finish/stop. Main-agent delivery rules below apply only to the parent. The parent integrates evidence, chooses candidates and owns Playlist edits and task completion. Python audio calls share a project lock; concurrent workers do not promise concurrent GPU execution.
+Workers may use omni-lens, SAM/AuK and DSP to analyze or create candidates. Workers return their findings in text; they do not alter Playing, export, or call workflow finish/stop. Main-agent delivery rules below apply only to the parent. The parent integrates evidence, chooses candidates and owns Playlist edits and task completion. Python audio calls share a project lock; concurrent workers do not promise concurrent GPU execution.
 
 ## Choose the smallest supported change
 
 | Need | Route |
 |---|---|
-| Whole-clip gain, speed, pitch, offset or position | Playing property change; preserve the source asset. |
+| Playback gain, speed, pitch, source start/end or position | Playing property change; preserve the source asset. |
+| Processed audio needed as model input or an independent reusable asset | dsp_apply with the required source bounds, gain, speed and pitch; keep the Playlist unchanged. |
 | Keep/remove a sound only | SAM, then select target/residual as appropriate. No AuK unless speech itself needs editing. |
 | Edit clean speech words/delivery | AuK-edit directly. No automatic SAM pass. |
 | Edit speech inside a mixture while preserving other sounds | Isolate with SAM when necessary; AuK-edit the speech target; recombine with the residual. |
 | Generate speech from text | AuK-generate, with voice reference only if needed. |
 | Analyze or make no change | Return evidence and finish without manufacturing an edit/export. |
 
-Use an existing isolated source when available instead of processing the complete mix again. Keep unaffected source references, positions, offsets, gain, rate and pitch. Never add unrequested denoising, enhancement, voice changes or rearrangement.
+Use an existing isolated source when available instead of processing the complete mix again. Keep unaffected source references, positions, source start/end, gain, rate and pitch. Never add unrequested denoising, enhancement, voice changes or rearrangement.
 
-Model tools create immutable assets without changing playback. AuK regenerates the supplied asset: it does not guarantee sample-exact preservation outside changed words. SAM target/residual may not sum exactly to the original and may change channel format. Its score describes the target alone. Inspect returned durations and meanings before arranging.
+Source bounds use original-source seconds: source_offset is inclusive, source_end is exclusive, and null means the source's end. Require 0 <= source_offset < effective end <= source duration. Playback duration is (effective end - source_offset) / playback_rate; position is independently measured on the Playlist. Setting source_end to null removes an existing end trim.
 
-Only the parent uses `playing_replace` to replace an original audible clip with selected stems or edited speech plus residual. Do not stack the original with its separated parts. Overlapping clips sum; gaps remain silent. No tracks, envelopes, clip-end trim, automatic ripple or arbitrary region splitting. Transcription provides words, not reliable word timestamps. Do not promise exact local gain, phrase cutting, or alignment the tools cannot supply. If the request requires unavailable precision, explain the limitation and stop.
+DSP reads only the named AudioSample and its explicit parameters; it does not apply existing Clip settings. When adopting an asset with baked-in bounds or effects, use one playing_update with source_id and the appropriate properties. For example, if dsp_apply(S1, source_offset=2, source_end=6, gain=2) returns S2, replace the intended Clip using source_id=S2, source_offset=0, source_end=null, gain=1 (and playback_rate=1, pitch_semitones=0 if those effects were also baked), retaining its position. playing_replace preserves all settings and rejects bounds outside any replacement source; use playing_update when source and properties must change together.
+
+Model and DSP tools create immutable assets without changing playback. AuK regenerates the supplied asset: it does not guarantee sample-exact preservation outside changed words. SAM target/residual may not sum exactly to the original and may change channel format. Its score describes the target alone. Inspect returned durations and meanings before arranging.
+
+Only the parent uses `playing_replace` to replace an original audible clip with selected stems or edited speech plus residual. Do not stack the original with its separated parts. Overlapping clips sum; gaps remain silent. No tracks, envelopes, fades, automatic ripple or automatic region splitting. Source bounds support explicit trimming. Transcription provides words, not reliable word timestamps. Do not infer exact word boundaries from transcription or promise phrase alignment without reliable source-time bounds. If the request requires unavailable precision, explain the limitation and stop.
 
 ## Verify the requested result and protected content
 
@@ -68,8 +75,8 @@ When evidence identifies a defect, revise the plan and correct that defect withi
 
 ## Main-agent completion
 
-For every successful audio modification, export the current Playlist with `mixing_render`, then call `workflow_finish` with a concise summary and its current render ID. Rendering adds no normalization or limiting; check peaks and report over-range values. If playback changes afterward, verify as needed, render and finish again.
+For every successful playback modification, export the current Playlist with `mixing_render`, then call `workflow_finish` with a concise summary and its current render ID. Rendering adds no normalization or limiting; check peaks and report over-range values. If playback changes afterward, verify as needed, render and finish again.
 
-For analysis/no-op tasks, call `workflow_finish` with a summary and omit render_id. Completion tools do not render or review. Explicit completion records the decision; it does not certify perceptual quality. Prose alone leaves the task incomplete. For ambiguity or unmet requirements, use `workflow_stop` with a concrete reason.
+For analysis/no-op tasks or explicitly requested asset-only preparation, call `workflow_finish` with a summary and omit render_id; identify created sample IDs for asset-only delivery. Preparing an intermediate asset does not finish a larger editing task. Do not render an unchanged Playlist and present it as the newly processed asset. Completion tools do not render or review. Explicit completion records the decision; it does not certify perceptual quality. Prose alone leaves the task incomplete. For ambiguity or unmet requirements, use `workflow_stop` with a concrete reason.
 
 Incomplete, stopped, failed and interrupted turns restore previous playback while retaining candidate assets. A completed task without new export keeps the previous output pointer only when playback is unchanged. Each new turn has fresh budgets and a new plan. Historical records remain evidence only for their original objects/questions. The baseline asset is the playback at turn start; use it to compare, not to flatten and replace editable source clips. Reference audio does not play until explicitly placed.

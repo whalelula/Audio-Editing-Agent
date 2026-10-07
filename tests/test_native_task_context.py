@@ -145,6 +145,8 @@ def test_native_todo_updates_are_forwarded_and_preserved_in_resume_and_fork(nati
 
 
 def test_external_text_and_subset_reach_actual_native_request(native, tmp_path):
+    native.config['plugins']['dsp'] = {'enabled': False}
+    native.service.config['plugins']['dsp'] = {'enabled': False}
     system = tmp_path/'system.md'
     system.write_text('Custom playing capability marker.')
     descriptions = json.loads((Path(__file__).parents[1]/'resources/prompts/plugins/playing/tools.json').read_text())

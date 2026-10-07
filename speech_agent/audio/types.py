@@ -70,6 +70,10 @@ class AudioClip:
             raise ValueError('source_offset must be inside the source asset')
         if self.source_end is not None and not self.source_offset < self.source_end <= self.source.duration:
             raise ValueError('source_end must be after source_offset and within the source asset')
+        sr = self.source.sample_rate
+        end = len(self.source.data) if self.source_end is None else round(self.source_end * sr)
+        if end <= round(self.source_offset * sr) or round(self.duration * sr) <= 0:
+            raise ValueError('Source and processed spans must contain at least one frame')
         return self
 
 

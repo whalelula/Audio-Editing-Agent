@@ -24,8 +24,6 @@ def process_sample(source: AudioSample, *, source_offset=0, source_end=None, gai
     offset = round(clip.source_offset * native_sr)
     end = len(source.data) if source_end is None else round(source_end * native_sr)
     expected = round(clip.duration * native_sr)
-    if end <= offset or expected <= 0:
-        raise ValueError('Source and processed spans must contain at least one frame')
     desired = round(clip.duration * sample_rate)
     validate_output(native_sr, source.channels, expected, limits)
     validate_output(sample_rate, channels, desired, limits)

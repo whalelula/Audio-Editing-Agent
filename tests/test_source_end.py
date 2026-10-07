@@ -84,6 +84,16 @@ def test_subframe_source_or_output_spans_are_rejected(offset, end, rate):
         render_clip(AudioClip(sample, source_offset=offset, source_end=end, playback_rate=rate), 80, 1)
 
 
+@pytest.mark.parametrize('properties', [{'source_end': .004}, {'source_end': .01, 'playback_rate': 100}])
+def test_unrenderable_subframe_update_is_rejected_before_persisting(project, properties):
+    before = project.snapshot()
+    saved = (project.root / 'project.json').read_bytes()
+    with pytest.raises(ValueError, match='frame'):
+        project.update_clip(project.clips()[0].clip_id, **properties)
+    assert project.snapshot() == before
+    assert (project.root / 'project.json').read_bytes() == saved
+
+
 def test_original_positional_clip_constructor_keeps_meaning():
     sample = AudioSample(np.ones((80, 1), np.float32), 80)
     clip = AudioClip(sample, 'clip', .1, .2, 3, 2, -12)
@@ -126,3 +136,29 @@ def test_common_sample_processor_matches_clip_and_converts_output_format():
     assert np.median(actual) == pytest.approx(2, abs=.01)
     np.testing.assert_array_equal(actual, render_clip(
         AudioClip(sample, source_offset=.2, source_end=.6, gain=8), 160, 2))
+
+
+@pytest.mark.parametrize('operation', ['add', 'update', 'replace'])
+def test_mixed_rate_subframe_clip_is_rejected_atomically(tmp_path, operation):
+    initial = tmp_path / 'initial.wav'
+    sf.write(initial, np.ones((16000, 1), np.float32), 16000, subtype='FLOAT')
+    project = Project.create(tmp_path / 'project', initial)
+    high_rate = tmp_path / 'high.wav'
+    sf.write(high_rate, np.ones((48000, 1), np.float32), 48000, subtype='FLOAT')
+    high = project.import_asset(high_rate)
+    tiny_path = tmp_path / 'tiny.wav'
+    sf.write(tiny_path, np.ones((1, 1), np.float32), 48000, subtype='FLOAT')
+    tiny = project.import_asset(tiny_path)
+    clip = project.clips()[0]
+    before = project.snapshot()
+    saved = (project.root / 'project.json').read_bytes()
+    with pytest.raises(ValueError, match='frame'):
+        if operation == 'add':
+            project.add_clip(high.sample_id, source_end=1 / 48000)
+        elif operation == 'update':
+            project.update_clip(clip.clip_id, source_id=high.sample_id, source_end=1 / 48000)
+        else:
+            project.replace_clip(clip.clip_id, [high.sample_id, tiny.sample_id])
+    assert project.snapshot() == before
+    assert (project.root / 'project.json').read_bytes() == saved
+    assert project.render().shape == (16000, 1)

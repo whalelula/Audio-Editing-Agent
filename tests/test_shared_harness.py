@@ -163,7 +163,9 @@ def test_real_shared_harness_switch_fork_delete_keeps_process_and_tools(tmp_path
             runtime.activate(b).execute('Return B')
             assert branch.project.clips()[0].gain == 6
             assert second.project.clips()[0].gain == 7
-            assert catalog_fetches == ['/tools', '/tools']
+            # DSP, Playing and workflow each load the catalog once; session
+            # switching and forking must not trigger another plugin load.
+            assert catalog_fetches == ['/tools'] * 3
             assert runtime.conversation._process is process and process.poll() is None
             assert runtime.conversation.backend_url == url
             assert runtime.conversation.profile_path == profile
