@@ -1,0 +1,1 @@
+Generation creates new immutable AudioSamples from instructions and optional references. Reference samples are not automatically played. Generated samples remain in the asset library until explicitly placed in the Playlist.

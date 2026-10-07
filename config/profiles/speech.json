@@ -1,0 +1,66 @@
+{
+  "model_services": {
+    "enabled": [
+      "sam",
+      "auk"
+    ]
+  },
+  "skills": {
+    "core": "speech",
+    "directories": [
+      "../../skills/speech"
+    ]
+  },
+  "dsh": {
+    "subagents": {
+      "enabled": true,
+      "max_parallel": 2
+    }
+  },
+  "plugins": {
+    "separation": {
+      "enabled": true,
+      "tools": [
+        "sam-separation-tool"
+      ]
+    },
+    "editing": {
+      "enabled": true,
+      "tools": [
+        "AuK-edit-tool"
+      ]
+    },
+    "generation": {
+      "enabled": true,
+      "tools": [
+        "AuK-generate-tool"
+      ]
+    },
+    "playing": {
+      "enabled": true,
+      "tools": [
+        "playing_inspect",
+        "playing_add",
+        "playing_update",
+        "playing_remove",
+        "playing_replace",
+        "mixing_render"
+      ]
+    },
+    "omni-lens": {
+      "enabled": true,
+      "tools": [
+        "omni_listen",
+        "omni_transcribe",
+        "omni_review"
+      ]
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ]
+    }
+  }
+}

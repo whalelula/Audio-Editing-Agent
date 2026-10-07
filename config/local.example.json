@@ -1,11 +1,13 @@
 {
   "auk": {
+    "service_url": "http://127.0.0.1:18003",
     "config": "${AUK_WEIGHTS}/config.yaml",
     "checkpoint": "${AUK_WEIGHTS}/auk_base.safetensors",
     "qwen_path": "${MODEL_ROOT}/Qwen2.5-Omni-3B",
     "device": "cuda:2"
   },
   "sam": {
+    "service_url": "http://127.0.0.1:18002",
     "checkpoint": "${MODEL_ROOT}/sam-audio-large",
     "t5_path": "${MODEL_ROOT}/t5-base",
     "judge_checkpoint": "${MODEL_ROOT}/sam-audio-judge",
@@ -14,6 +16,12 @@
     "span_checkpoint": "${MODEL_ROOT}/pe-a-frame-large",
     "clap_checkpoint": "${MODEL_ROOT}/clap/630k-best.pt",
     "hf_cache": "${MODEL_ROOT}/sam-audio-hf/hub"
+  },
+  "stable_audio": {
+    "config": "${STABLE_AUDIO_WEIGHTS}/model_config.json",
+    "checkpoint": "${STABLE_AUDIO_WEIGHTS}/model.safetensors",
+    "t5_path": "${STABLE_AUDIO_WEIGHTS}/t5gemma-b-b-ul2",
+    "device": "cuda:3"
   },
   "qwen": {
     "provider": "remote",
@@ -24,5 +32,9 @@
     "cloud": {
       "api_key_env": "DASHSCOPE_API_KEY"
     }
+  },
+  "ace_step": {
+    "checkpoint_root": "../.runtime/ace_step/checkpoints",
+    "device": "cuda:7"
   }
 }

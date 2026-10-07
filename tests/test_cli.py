@@ -1,3 +1,8 @@
+import speech_agent.installation.runtime as runtime_checks
+import speech_agent.execution.sessions as execution_sessions
+from speech_agent.execution.router import ToolRouter
+from speech_agent.execution import TurnContext
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -5,8 +10,8 @@ import numpy as np
 import soundfile as sf
 import pytest
 
-from speech_agent.config import load_config, load_credentials
-from speech_agent.cli import main
+from speech_agent.configuration.loader import load_config, load_credentials
+from speech_agent.interfaces.cli import main
 
 
 def test_credentials_are_loaded_without_copying_to_config(tmp_path,monkeypatch):
@@ -34,7 +39,7 @@ def test_config_merge_retains_model_paths(tmp_path):
 
 def test_run_rejects_missing_credentials_before_creating_project(tmp_path,monkeypatch,capsys):
     for key in ('DEEPSEEK_API_KEY','DASHSCOPE_API_KEY'):monkeypatch.delenv(key,raising=False)
-    cfg=tmp_path/'config.json';cfg.write_text(json.dumps({'deepseek':{'api_key_file':None},'qwen':{'provider':'cloud','cloud':{'api_key_file':None}}}))
+    cfg=tmp_path/'config.json';cfg.write_text(json.dumps({'dsh':{'api_key_file':None},'deepseek':{'api_key_file':None},'qwen':{'provider':'cloud','cloud':{'api_key_file':None}}}))
     src=tmp_path/'a.wav';sf.write(src,np.zeros(2400),24000)
     output=tmp_path/'out'
     assert main(['--config',str(cfg),'run','--audio',str(src),'--instruction','louder','--output-dir',str(output)])==2
@@ -43,9 +48,9 @@ def test_run_rejects_missing_credentials_before_creating_project(tmp_path,monkey
 
 
 def test_render_existing_project_no_api(tmp_path,capsys):
-    from speech_agent.project import Project
+    from speech_agent.audio import Project
     src=tmp_path/'a.wav';sf.write(src,np.ones(2400)*.1,24000,subtype='FLOAT')
-    project=Project.create(tmp_path/'project',src,'gain')
+    project=Project.create(tmp_path/'project',src)
     project.update_clip(project.clips()[0].clip_id,gain=2)
     assert main(['render','--project',str(project.root)])==0
     result=json.loads(capsys.readouterr().out)
@@ -54,66 +59,10 @@ def test_render_existing_project_no_api(tmp_path,capsys):
     assert abs(data.max()-.2)<1e-7
 
 
-@pytest.mark.parametrize('outcome', ['success','uncertain','analysis_error'])
-def test_initial_profile_precedes_first_dsh_request_and_failure_never_launches(tmp_path,monkeypatch,capsys,outcome):
-    import contextlib
-    import subprocess
-    import sys
-    from types import SimpleNamespace
-    from speech_agent import cli, perception_process
-    from speech_agent.perception import PerceptionError
-    sys.path.insert(0,str(Path(cli.__file__).resolve().parents[1]/'scripts'))
-    import launch_dsh
-    order=[]; services=[]
-    profile={'status':'ok','description':'One audible speaker.', 'windows':[], 'model':'test'}
-    class Perception:
-        def __init__(self, config):pass
-        def describe(self,path,instruction=''):
-            order.append('describe')
-            assert instruction=='Extract the speech'
-            if outcome=='analysis_error':raise PerceptionError('Invalid audio profile: malformed JSON')
-            return profile
-        def judge(self,*args,**kwargs):return {'status':'pass','evidence':['speech retained']}
-        def close(self):order.append('close')
-    @contextlib.contextmanager
-    def backend(service):
-        assert order==['describe']
-        services.append(service)
-        yield 'http://localhost:1','test-token'
-    def run_dsh(task,*args):
-        assert order==['describe']
-        assert 'Extract the speech' in task and 'One audible speaker.' in task
-        assert json.dumps(profile,ensure_ascii=False) in task
-        order.append('dsh')
-        s=services[0]
-        if outcome=='uncertain':s.call('workflow_stop',{'reason':'Requested target is unclear.'})
-        else:
-            r=s.call('mixing_render',{})
-            s.call('review_result',{'render_id':r['render_id']})
-            s.call('workflow_finish',{'render_id':r['render_id']})
-        return subprocess.CompletedProcess([],0,'','')
-    monkeypatch.setattr(cli,'load_credentials',lambda cfg:{'deepseek':True,'qwen':True})
-    monkeypatch.setattr(cli,'verify_runtime',lambda cfg:None)
-    monkeypatch.setattr(cli,'environment_record',lambda cfg:{})
-    monkeypatch.setattr(cli,'backend',backend)
-    monkeypatch.setattr(perception_process,'BoundedQwenPerception',Perception)
-    monkeypatch.setattr(launch_dsh,'run_dsh',run_dsh)
-    src=tmp_path/'a.wav';sf.write(src,np.ones(800)*.1,8000,subtype='FLOAT')
-    root=tmp_path/'out'
-    args=SimpleNamespace(audio=src,output_dir=root,instruction='Extract the speech')
-    cfg={'deepseek':{'api_key_env':'UNUSED_DS'},'qwen':{'provider':'cloud','cloud':{'api_key_env':'UNUSED_QWEN'}}}
-    assert cli.run_task(args,cfg)==(0 if outcome=='success' else 2)
-    report=json.loads((root/'report.json').read_text())
-    assert order==(['describe','close'] if outcome=='analysis_error' else ['describe','dsh','close'])
-    if outcome=='success':assert report['status']=='pass' and Path(report['output_path']).is_file()
-    else:
-        assert report['status']==('agent_error' if outcome=='analysis_error' else 'uncertain')
-        assert report['output_path'] is None and not (root/'output.wav').exists()
-        if outcome=='analysis_error':assert report['stage']=='initial_perception'
 
 
 def test_cli_hides_custom_credentials_in_top_level_error(monkeypatch,capsys):
-    from speech_agent import cli
+    import speech_agent.interfaces.cli as cli
     monkeypatch.setenv('CUSTOM_DEEPSEEK_TOKEN','private-custom-secret')
     monkeypatch.setattr(cli,'load_config',lambda path: {'deepseek':{'api_key_env':'CUSTOM_DEEPSEEK_TOKEN'}})
     def fail(config):raise RuntimeError('upstream private-custom-secret')
@@ -126,7 +75,7 @@ def test_cli_hides_custom_credentials_in_top_level_error(monkeypatch,capsys):
 
 @pytest.mark.parametrize('reference',[False,True])
 def test_cli_accepts_text_only_and_voice_reference_without_audio(tmp_path,monkeypatch,reference):
-    from speech_agent import cli
+    import speech_agent.interfaces.cli as cli
     captured=[]
     monkeypatch.setattr(cli,'load_config',lambda path:{})
     monkeypatch.setattr(cli,'run_task',lambda args,cfg:captured.append(args) or 0)
@@ -135,3 +84,100 @@ def test_cli_accepts_text_only_and_voice_reference_without_audio(tmp_path,monkey
     assert cli.main(args)==0
     assert captured[0].audio is None
     assert bool(captured[0].reference_audio)==reference
+
+
+@pytest.mark.parametrize('ending,status', [('incomplete','incomplete'), ('stop','uncertain'),
+    ('error','agent_error'), ('cancel','cancelled'), ('complete','completed')])
+def test_run_commits_only_explicit_completion(tmp_path, monkeypatch, capsys, ending, status):
+    import sys
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    import speech_agent.interfaces.cli as cli
+    import speech_agent.execution.tools as service_module
+    from speech_agent.audio import Project
+    import speech_agent.dsh.profile as launch_dsh
+    real_service = service_module.ToolExecutor
+    worker = SimpleNamespace(close=lambda: None, cancel=lambda: None)
+    monkeypatch.setattr(service_module, 'ToolExecutor',
+        lambda project, config, *, context: real_service(project, config, engines=worker, perception=worker, context=context))
+    for name in ('verify_runtime', 'environment_record'):
+        monkeypatch.setattr(cli, name, lambda config: {})
+    monkeypatch.setattr(cli, 'prepared_model_services', lambda config: nullcontext({}))
+    monkeypatch.setattr(cli, 'load_credentials', lambda config: {'dsh': True})
+    active = []
+    @contextmanager
+    def backend(service):
+        active.append(service)
+        yield 'http://test', 'token'
+    monkeypatch.setattr(cli, 'backend', backend)
+    def run(*args, **kwargs):
+        kwargs['on_event']({'type':'todo/write', 'todos':[{'content':'Adjust gain', 'status':'in_progress'}]})
+        backend = active[0]
+        identity = dict(root_id=kwargs['root_id'], generation=1, agent_id=kwargs['root_id'])
+        from functools import partial
+        call = partial(backend.call, **identity)
+        state = call('playing_inspect', {})
+        clip = next(iter(state['playlist']['clips']))
+        call('playing_update', {'clip_id': clip, 'properties': {'gain': 2}})
+        if ending == 'stop': call('workflow_stop', {'reason': 'cannot complete'})
+        if ending == 'error': raise RuntimeError('connection lost')
+        if ending == 'cancel': raise KeyboardInterrupt()
+        if ending == 'complete':
+            render = call('mixing_render', {})
+            call('workflow_finish', {'render_id': render['render_id']})
+        return SimpleNamespace(returncode=0, stdout='', stderr='')
+    monkeypatch.setattr(launch_dsh, 'run_dsh', run)
+    src = tmp_path/'input.wav'
+    sf.write(src, np.ones(2400)*.1, 24000, subtype='FLOAT')
+    args = SimpleNamespace(output_dir=tmp_path/'out', audio=src, instruction='louder')
+    result = cli.run_task(args, {'dsh': {}, 'deepseek': {}, 'qwen': {}})
+    assert result == (0 if ending == 'complete' else 2)
+    project = Project(args.output_dir)
+    assert project.clips()[0].gain == (2 if ending == 'complete' else 1)
+    assert not TurnContext.index(project.root).get('active_turn')
+    captured = capsys.readouterr()
+    assert '[计划]' in captured.err and 'Adjust gain' in captured.err
+    report = json.loads(captured.out)
+    assert report['status'] == status
+    assert report['committed'] is (ending == 'complete')
+    assert json.loads((args.output_dir/'report.json').read_text()) == report
+
+
+@pytest.mark.parametrize('entry', ['run', 'chat'])
+def test_main_agent_preflight_uses_dsh_credentials_independently_of_pe(tmp_path, monkeypatch, entry):
+    from types import SimpleNamespace
+    import speech_agent.interfaces.cli as cli
+    import speech_agent.interfaces.chat as chat
+    monkeypatch.setenv('MAIN_AGENT_KEY', 'main-only-fixture')
+    monkeypatch.delenv('PE_ONLY_KEY', raising=False)
+    config = {'dsh': {'api_key_env': 'MAIN_AGENT_KEY'},
+              'deepseek': {'api_key_env': 'PE_ONLY_KEY'}}
+    def reached_runtime(_config):
+        raise RuntimeError('runtime boundary reached')
+    target = cli if entry == 'run' else runtime_checks
+    monkeypatch.setattr(target, 'task_runtime_config', lambda value: value)
+    monkeypatch.setattr(target, 'verify_runtime', reached_runtime)
+    with pytest.raises(RuntimeError, match='runtime boundary reached'):
+        if entry == 'run':
+            cli.run_task(SimpleNamespace(output_dir=tmp_path / 'out'), config)
+        else:
+            execution_sessions.preflight(config)
+    assert not (tmp_path / 'out').exists()
+
+
+def test_environment_record_keeps_official_release_identity_without_a_git_checkout(monkeypatch):
+    from types import SimpleNamespace
+    import speech_agent.interfaces.cli as cli
+    facts = {'source_dir': '/published/packages/dsh', 'version': '0.2.0-rc.2',
+             'revision': '639ed015397290b3745d163aafe02ffee4aa3f84',
+             'package_name': '@deepseek-ai/dsh', 'cli_path': '/published/cli.js'}
+    monkeypatch.setattr(runtime_checks, 'python_environment', lambda config: {})
+    monkeypatch.setattr(runtime_checks, 'enabled_engines', lambda config: [])
+    monkeypatch.setattr(runtime_checks.importlib.metadata, 'version', lambda name: 'fixture-version')
+    def command(args, **kwargs):
+        assert args[0] == '/fixture/ffmpeg'
+        return SimpleNamespace(returncode=0, stdout='ffmpeg fixture\n')
+    monkeypatch.setattr(runtime_checks.subprocess, 'run', command)
+    record = runtime_checks.environment_record({'_installation': {'dsh': facts},
+                                     'qwen': {}, 'dsp': {'ffmpeg_path': '/fixture/ffmpeg'}})
+    assert record['dsh'] == facts

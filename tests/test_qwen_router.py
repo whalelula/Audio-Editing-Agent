@@ -10,7 +10,7 @@ import soundfile as sf
 
 
 def selected(config):
-    from speech_agent.qwen_config import resolve_qwen
+    from speech_agent.perception.config import resolve_qwen
     return resolve_qwen(config)
 
 
@@ -46,7 +46,7 @@ def test_unknown_and_obsolete_provider_settings_fail(config):
 
 
 def test_remote_does_not_read_cloud_key(tmp_path,monkeypatch):
-    from speech_agent.config import load_credentials
+    from speech_agent.configuration.loader import load_credentials
     key=tmp_path/'bad-key';key.write_text('not a valid token')
     monkeypatch.delenv('UNUSED_CLOUD_KEY',raising=False)
     cfg={'qwen':{'provider':'remote','cloud':{'api_key_env':'UNUSED_CLOUD_KEY','api_key_file':str(key)}}}
@@ -54,8 +54,8 @@ def test_remote_does_not_read_cloud_key(tmp_path,monkeypatch):
 
 
 def test_cloud_credential_loading_and_redaction(tmp_path,monkeypatch):
-    from speech_agent.config import load_credentials
-    from speech_agent.engines.errors import redact_secrets
+    from speech_agent.configuration.loader import load_credentials
+    from speech_agent.models.errors import redact_secrets
     key=tmp_path/'key';key.write_text('private-nested-cloud-key')
     monkeypatch.delenv('NESTED_CLOUD_KEY',raising=False)
     cfg={'qwen':{'provider':'cloud','cloud':{'api_key_env':'NESTED_CLOUD_KEY','api_key_file':str(key)}}}
@@ -64,7 +64,7 @@ def test_cloud_credential_loading_and_redaction(tmp_path,monkeypatch):
 
 
 def test_remote_request_preserves_wav_and_ignores_proxy_and_keys(tmp_path,monkeypatch):
-    from speech_agent.qwen_transport import RemoteTransport
+    from speech_agent.perception.transport import RemoteTransport
     path=wav(tmp_path);observed=[]
     def handler(request):
         observed.append(request)
@@ -83,14 +83,14 @@ def test_remote_request_preserves_wav_and_ignores_proxy_and_keys(tmp_path,monkey
 
 @pytest.mark.parametrize('result',[response('x','length'),response(''),{'choices':[]},response('x','tool_calls')])
 def test_remote_rejects_incomplete_results(tmp_path,result):
-    from speech_agent.qwen_transport import RemoteTransport
-    from speech_agent.perception import PerceptionError
+    from speech_agent.perception.transport import RemoteTransport
+    from speech_agent.perception.qwen import PerceptionError
     client=RemoteTransport(selected({}),transport=httpx.MockTransport(lambda r:httpx.Response(200,json=result)))
     with pytest.raises(PerceptionError):client.text(wav(tmp_path),'transcribe')
 
 
 def test_remote_json_repair_is_text_only_and_once(tmp_path):
-    from speech_agent.qwen_transport import RemoteTransport
+    from speech_agent.perception.transport import RemoteTransport
     calls=[]
     def handler(request):
         calls.append(json.loads(request.content))
@@ -101,8 +101,8 @@ def test_remote_json_repair_is_text_only_and_once(tmp_path):
 
 
 def test_remote_http_error_not_retried_or_repaired(tmp_path):
-    from speech_agent.qwen_transport import RemoteTransport
-    from speech_agent.perception import PerceptionError
+    from speech_agent.perception.transport import RemoteTransport
+    from speech_agent.perception.qwen import PerceptionError
     calls=[]
     def handler(request):
         calls.append(request);return httpx.Response(400,json={'error':'maximum context length 8192'})
@@ -112,7 +112,7 @@ def test_remote_http_error_not_retried_or_repaired(tmp_path):
 
 
 def test_paired_window_uses_actual_upload_duration(tmp_path,monkeypatch):
-    from speech_agent.perception import QwenPerception
+    from speech_agent.perception.qwen import QwenPerception
     client=QwenPerception(remote())
     durations=[]
     def judge(path,prompt):
@@ -120,38 +120,14 @@ def test_paired_window_uses_actual_upload_duration(tmp_path,monkeypatch):
         return dict(status='pass',instruction_satisfied=True,unintended_changes=[],evidence=[],suggested_correction=None)
     monkeypatch.setattr(client.transport,'json',judge)
     path=wav(tmp_path,seconds=65)
-    result=client.judge(path,path,'Keep unchanged')
+    result=client.review(path, 'Keep unchanged', reference_path=path)
     assert result['status']=='pass' and result['coverage_seconds']==65
     assert len(durations)==3 and max(durations)<=60
 
 
-def test_tts_reference_plus_candidate_budget_not_each_individually(tmp_path,monkeypatch):
-    from speech_agent.perception import QwenPerception
-    client=QwenPerception(remote())
-    def forbidden(*args):raise AssertionError('Over-budget TTS must not be submitted')
-    monkeypatch.setattr(client.transport,'json',forbidden)
-    path=wav(tmp_path,seconds=30)
-    result=client.judge_generation(path,'Say hello',reference_path=path,target_text='hello')
-    assert result['status']=='uncertain' and result['coverage_seconds']==0
-
-
-def test_unavailable_remote_stops_before_project_creation(tmp_path,monkeypatch):
-    from argparse import Namespace
-    from speech_agent import cli
-    from speech_agent.perception import PerceptionError
-    monkeypatch.setattr(cli,'load_credentials',lambda c:{'deepseek':True})
-    monkeypatch.setattr(cli,'verify_runtime',lambda c:None)
-    def unavailable(c):raise PerceptionError('SSH tunnel is unavailable')
-    monkeypatch.setattr(cli,'check_qwen_connection',unavailable,raising=False)
-    args=Namespace(audio=None,instruction='Say hello',output_dir=tmp_path/'never-created')
-    with pytest.raises(PerceptionError,match='SSH tunnel'):
-        cli.run_task(args,{'qwen':{},'deepseek':{}})
-    assert not args.output_dir.exists()
-
-
 def test_connection_check_rejects_wrong_model_without_audio():
-    from speech_agent.qwen_transport import RemoteTransport
-    from speech_agent.perception import PerceptionError
+    from speech_agent.perception.transport import RemoteTransport
+    from speech_agent.perception.qwen import PerceptionError
     calls=[]
     def handler(request):
         calls.append(request);return httpx.Response(200,json={'data':[{'id':'wrong-model'}]})
@@ -163,16 +139,14 @@ def test_connection_check_rejects_wrong_model_without_audio():
 def test_real_worker_exercises_all_remote_methods(tmp_path):
     from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
     import threading
-    from speech_agent.perception_process import BoundedQwenPerception
+    from speech_agent.perception.process import BoundedQwenPerception
     calls=[]
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             calls.append(body)
             prompt=body['messages'][0]['content'][0]['text']
-            if 'JSON schema:' in prompt:
-                text=json.dumps({'summary':'A voice.','mixture':False,'sources':[],
-                    'overlaps':[],'uncertainties':[],'task_relevance':'A voice is present.'})
+            if 'Answer the following question' in prompt:text='A voice.'
             elif 'Transcribe every' in prompt:text='hello'
             else:text=json.dumps(dict(status='pass',instruction_satisfied=True,unintended_changes=[],evidence=['heard'],suggested_correction=None))
             raw=json.dumps(response(text)).encode()
@@ -185,44 +159,33 @@ def test_real_worker_exercises_all_remote_methods(tmp_path):
     cfg.update(worker_log=str(tmp_path/'qwen.log'),total_timeout_seconds=10)
     client=BoundedQwenPerception(cfg);path=wav(tmp_path)
     try:
-        profile=client.describe(path,'Describe speech')
-        assert profile['provider']=='remote' and profile['model']=='Qwen3Omni-Instruct'
+        observed=client.listen(path,'Describe speech')
+        assert observed['provider']=='remote' and observed['model']=='Qwen3Omni-Instruct'
+        assert observed['answer']=='A voice.'
         assert client.transcribe(path)=='hello'
-        assert client.judge(path,path,'Keep unchanged')['status']=='pass'
-        assert client.judge_generation(path,'Say hello',target_text='hello')['status']=='pass'
+        assert client.review(path, 'Keep unchanged', reference_path=path)['status']=='pass'
+        assert client.review(path,'Say hello')['status']=='pass'
         assert len(calls)==4 and all(c['model']=='Qwen3Omni-Instruct' for c in calls)
     finally:
         client.close();server.shutdown();server.server_close();thread.join(timeout=2)
     assert client._worker.process is None
 
 
-def test_invalid_initial_json_never_starts_format_repair(tmp_path,monkeypatch):
-    from speech_agent.perception import QwenPerception,PerceptionError
-    from speech_agent.qwen_transport import RemoteTransport
-    calls=[]
-    def handler(request):
-        calls.append(request);return httpx.Response(200,json=response('not JSON'))
-    client=QwenPerception(remote())
-    client.transport=RemoteTransport(selected({}),transport=httpx.MockTransport(handler))
-    with pytest.raises(PerceptionError,match='Invalid audio profile'):client.describe(wav(tmp_path))
-    assert len(calls)==1
-
-
 def test_remote_bad_judgment_schema_is_not_repaired(tmp_path):
-    from speech_agent.perception import QwenPerception
-    from speech_agent.qwen_transport import RemoteTransport
+    from speech_agent.perception.qwen import QwenPerception
+    from speech_agent.perception.transport import RemoteTransport
     calls=[]
     def handler(request):
         calls.append(request);return httpx.Response(200,json=response('{"status":"pass"}'))
     client=QwenPerception(remote())
     client.transport=RemoteTransport(selected({}),transport=httpx.MockTransport(handler))
     path=wav(tmp_path)
-    assert client.judge(path,path,'same')['status']=='judge_error'
+    assert client.review(path, 'same', reference_path=path)['status']=='judge_error'
     assert len(calls)==1
 
 
 def test_cloud_endpoint_environment_cannot_override_remote_in_loaded_settings(tmp_path,monkeypatch):
-    from speech_agent import config
+    from speech_agent.configuration import loader as config
     root=tmp_path/'root';(root/'config').mkdir(parents=True)
     (root/'config/default.json').write_text(json.dumps({'qwen':{}}))
     (root/'config/local.json').write_text(json.dumps({'qwen':{'cloud':{'api_key_file':'${MISSING_UNUSED_QWEN_KEY}/token'}}}))
@@ -237,20 +200,21 @@ def test_cloud_endpoint_environment_cannot_override_remote_in_loaded_settings(tm
     assert selected(cfg['qwen'])['base_url']=='https://cloud-env.invalid/v1'
 
 
-@pytest.mark.parametrize('method',['describe','transcribe'])
+@pytest.mark.parametrize('method',['listen','transcribe'])
 def test_public_cloud_text_errors_redact_custom_credentials(tmp_path,monkeypatch,method):
-    from speech_agent.perception import QwenPerception,PerceptionError
+    from speech_agent.perception.qwen import QwenPerception,PerceptionError
     monkeypatch.setenv('CLOUD_BOUNDARY_KEY','test-private-cloud-boundary-secret')
     monkeypatch.setattr('qwen_mm_plugins_api.omni.perceive_media.handle',
         lambda args:[{'type':'text','text':'Error: upstream echoed test-private-cloud-boundary-secret'}])
     client=QwenPerception({'provider':'cloud','cloud':{'api_key_env':'CLOUD_BOUNDARY_KEY'}})
-    with pytest.raises(PerceptionError) as caught:getattr(client,method)(wav(tmp_path))
+    with pytest.raises(PerceptionError) as caught:
+        getattr(client,method)(wav(tmp_path), *(['Describe the sound'] if method == 'listen' else []))
     assert 'test-private-cloud-boundary-secret' not in str(caught.value)
     assert '[REDACTED]' in str(caught.value)
 
 
 def test_disabled_inactive_cloud_does_not_block_remote_worker(monkeypatch):
-    from speech_agent.perception_process import BoundedQwenPerception
+    from speech_agent.perception.process import BoundedQwenPerception
     client=BoundedQwenPerception({'provider':'remote','cloud':None})
     try:assert client.selected['model']=='Qwen3Omni-Instruct'
     finally:client.close()

@@ -1,0 +1,67 @@
+# 代码结构与 Python API
+
+## 职责
+
+| 目录 | 职责 |
+| --- | --- |
+| `speech_agent/audio/` | AudioSample、AudioClip、Playlist、音频工程、保存与 DSP |
+| `speech_agent/execution/` | 每轮上下文、预算、工具执行、完成/回滚、会话协调 |
+| `speech_agent/dsh/` | 官方 DSH 对话、原生会话保存、配置与上下文 |
+| `speech_agent/models/` | 模型注册、客户端、服务生命周期、各模型运行与验证 |
+| `speech_agent/perception/` | Qwen 后端选择、传输、限时进程和 OmniLens |
+| `speech_agent/configuration/` | 配置读取、校验与路径解析 |
+| `speech_agent/installation/` | 安装选择、安装事实、版本与依赖检查 |
+| `speech_agent/interfaces/` | CLI、chat、HTTP 接口 |
+| `dsh_plugins/` | 项目自有 TypeScript 插件；不修改官方 DSH 包 |
+| `config/` | 默认、本机与 profile 配置 |
+| `resources/prompts/` | persona、工具说明、模型 PE 文本 |
+| `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
+| `skills/speech/`、`skills/audio/` | 语音专用与通用音频任务规则 |
+
+音频工程只管理音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
+
+`SessionCoordinator` 协调音频工程与官方 DSH 会话；`SessionStore` 只处理目录、元数据和锁。会话切换保留同一个 DSH 进程与 HTTP 后端，调用通过会话 ID 和代次校验，过期调用不能写入新工程。独立 fork 与会话拥有的子 Agent 采用不同删除规则。
+
+`audio/types.py` 不依赖 DSH、HTTP 或模型进程。DSP 接收 clips 与明确输出参数，不接收整个 Project。execution/dsh 不反向导入 CLI/chat/HTTP；接口层负责组装后端。
+
+## 不启动 DSH 的音频操作
+
+```python
+from speech_agent.audio import Project
+
+project = Project.create('runs/python-audio', 'input.wav')
+clip = project.clips()[0]
+project.update_clip(clip.clip_id, gain=0.5)
+result = project.export()
+print(result['path'])
+```
+
+该目录必须为新目录或空目录。原素材保留，播放属性在导出时生效。也可直接构造 `AudioSample`、`AudioClip`、`Playlist`，通过 `render_clip` / `render_clips` 得到数组；不需要工程或 Agent。
+
+工具 API 使用明确的轮次上下文，同样不启动 DSH：
+
+```python
+from speech_agent.execution import TurnContext
+from speech_agent.execution.tools import ToolExecutor
+
+config = {'model_services': {'enabled': []}}
+context = TurnContext.create(project.root, 'Inspect and export')
+executor = ToolExecutor(project, config, context=context)
+try:
+    state = executor.call('playing_inspect', {})
+    render = executor.call('mixing_render', {})
+finally:
+    executor.close()
+```
+
+模型客户端 `speech_agent.models.EngineManager` 可直接连接已经启动的模型服务，不启动 DSH。`close()` 只关闭本次客户端；模型加载、借用与退出归 `models.lifecycle.prepared_model_services` 管理。真实验证入口见 [模型验证](model-validation.md)。
+
+## 增加模型与工具
+
+1. 在 `models/<name>/` 放置模型运行、契约、PE、资源检查与真实验证代码。
+2. 在 `models/registry.py` 显式注册一个 `ModelSpec`：模型名、延迟加载入口、操作/参数、配置类型/默认值、`InstallationSpec`、检查与来源信息钩子，以及 `ValidationSpec`。配置、安装选择、服务启动、worker 分发和 `models validate --engine all` 均从此处取得支持列表。
+3. 安装所需源码、Python 和依赖锁加入 `dependencies/`；安装不会自动获取模型权重。需要真实验证音频时设置 `ValidationSpec.requires_audio=True`。
+4. 在 `execution/registry.py` 注册 `ToolSpec`：名称、domain、schema、handler 和所需模型，并在 ToolExecutor 添加对应处理方法。描述写入 `resources/prompts/plugins/`，描述文件不能另设参数 schema。
+5. 更新所需 profile / skill 并加入行为回归。`tests/test_registries.py` 和 `tests/test_model_validation.py` 已用测试模型检查注册后的配置、安装、worker 和验证选择，无需修改通用分支。
+
+注册表仅使用轻量元数据，读取配置时不会导入 Torch 或加载权重。没有动态插件发现、旧导入别名或旧工程迁移层。

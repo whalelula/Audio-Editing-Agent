@@ -1,0 +1,26 @@
+{
+  "playing_inspect": {
+    "description": "Inspect immutable assets, playlist.clips, computed durations, output format, reviews and tool-call counts.",
+    "parameter_descriptions": {}
+  },
+  "playing_add": {
+    "description": "Add an asset to the single Playlist. The first placed asset sets output format. Overlapping clips sum; no tracks.",
+    "parameter_descriptions": {}
+  },
+  "playing_update": {
+    "description": "Update playback only. Gain is linear. Duration is automatic. Pitch and speed are independent.",
+    "parameter_descriptions": {}
+  },
+  "playing_remove": {
+    "description": "Remove a playback instance; keep its asset.",
+    "parameter_descriptions": {}
+  },
+  "playing_replace": {
+    "description": "Atomically replace a playback instance with one or more assets, retaining placement and playback settings. Use this after separation to avoid doubling the original.",
+    "parameter_descriptions": {}
+  },
+  "mixing_render": {
+    "description": "Render the current Playlist after clip DSP, summing overlaps and preserving silent gaps. No normalization, limiter or regeneration. Returns peak, path and render ID.",
+    "parameter_descriptions": {}
+  }
+}

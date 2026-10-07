@@ -10,7 +10,7 @@ import soundfile as sf
 
 def api():
     try:
-        return importlib.import_module('speech_agent.engines.sam_runtime')
+        return importlib.import_module('speech_agent.models.sam.runtime')
     except ModuleNotFoundError:
         pytest.fail('SAM multi-candidate runtime is absent')
 

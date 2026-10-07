@@ -1,0 +1,179 @@
+"""Persistent audio assets, playback and exports, independent of execution."""
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+import copy
+import json
+import shutil
+import threading
+import time
+
+import numpy as np
+import soundfile as sf
+
+from .types import AudioSample, AudioClip, Playlist
+from .storage import new_id, write_json
+
+
+class Project:
+    def __init__(self, root: str | Path):
+        self.root = Path(root).resolve()
+        self.ffmpeg_path = None
+        self.lock = threading.RLock()
+        self.state = json.loads((self.root / 'project.json').read_text())
+        if self.state.get('version') != 5:
+            raise ValueError(f"Unsupported project version {self.state.get('version')}. "
+                             'Create a new project; old projects are not migrated.')
+
+    @classmethod
+    def create(cls, root: str | Path, audio_path: str | Path | None = None,
+               render_limits=None, *, reference_audio: str | Path | None = None) -> Project:
+        root = Path(root).resolve()
+        if root.exists() and any(root.iterdir()):
+            raise ValueError('Output project directory must be empty; existing files are never overwritten')
+        # Validate before loading audio or creating the project.
+        limits = render_limits or dict(max_duration_seconds=600, max_samples=60_000_000)
+        for path in (audio_path, reference_audio):
+            if path is not None:
+                info = sf.info(path)
+                if info.duration > limits['max_duration_seconds'] or info.frames*info.channels > limits['max_samples']:
+                    raise ValueError('Input exceeds configured render limit')
+                data, sr = sf.read(path, dtype='float32', always_2d=True)
+                AudioSample(data, sr)
+        root.mkdir(parents=True, exist_ok=True)
+        for name in ('assets', 'renders', 'events', 'work', 'logs'):
+            (root / name).mkdir(exist_ok=True)
+        state = dict(version=5, assets={}, playlist=Playlist.new_state(),
+                     original_sample_id=None, reference_sample_id=None,
+                     render_limits=limits)
+        write_json(root / 'project.json', state)
+        result = cls(root)
+        if audio_path is not None:
+            sample = result.import_asset(audio_path)
+            result.state['original_sample_id'] = sample.sample_id
+            result.add_clip(sample.sample_id)
+            result.playlist.remember_empty_duration(sample.duration)
+        if reference_audio is not None:
+            reference = result.import_asset(reference_audio)
+            result.state['reference_sample_id'] = reference.sample_id
+        result.save('project_created')
+        return result
+
+    @property
+    def original_sample_id(self) -> str | None:
+        return self.state['original_sample_id']
+
+    @property
+    def playlist(self) -> Playlist:
+        # Resolve the current state every time: a failed turn replaces state.
+        return Playlist(self.state['playlist'])
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            return copy.deepcopy(self.state)
+
+    def save(self, action: str, details: dict | None = None) -> None:
+        with self.lock:
+            write_json(self.root / 'project.json', self.state)
+            event = dict(time=time.time(), action=action, details=details or {})
+            write_json(self.root / 'events' / f'{time.time_ns()}_{new_id("e")}.json', event)
+
+    def import_asset(self, path: str | Path) -> AudioSample:
+        data, sr = sf.read(path, dtype='float32', always_2d=True)
+        sample = AudioSample(data, sr)
+        sample_id = new_id('sample')
+        # Preserve imported bytes and layout; model-generated assets already use WAV.
+        suffix = Path(path).suffix.lower() or '.wav'
+        destination = self.root / 'assets' / (sample_id + suffix)
+        shutil.copyfile(path, destination)
+        record = dict(sample_id=sample_id, file_path=str(destination.relative_to(self.root)),
+                      sample_rate=sr, frames=len(data), channels=sample.channels)
+        with self.lock:
+            self.state['assets'][sample_id] = record
+            self.save('asset_imported', record)
+        return self.sample(sample_id)
+
+    def sample(self, sample_id: str) -> AudioSample:
+        record = self.state['assets'][sample_id]
+        path = self.root / record['file_path']
+        data, sr = sf.read(path, dtype='float32', always_2d=True)
+        return AudioSample(data, sr, str(path), sample_id)
+
+    def clip(self, clip_id: str) -> AudioClip:
+        record = copy.deepcopy(self.playlist.clips[clip_id])
+        source = self.sample(record.pop('source_id'))
+        return AudioClip(source=source, **record)
+
+    def clips(self) -> list[AudioClip]:
+        return [self.clip(key) for key in self.playlist.clips]
+
+    @staticmethod
+    def _clip_record(clip: AudioClip) -> dict:
+        record = {key: getattr(clip, key) for key in (
+            'clip_id', 'position', 'source_offset', 'gain', 'playback_rate',
+            'pitch_semitones')}
+        record['source_id'] = clip.source.sample_id
+        return record
+
+    def add_clip(self, source_id: str, **properties) -> AudioClip:
+        clip = AudioClip(source=self.sample(source_id), clip_id=new_id('clip'), **properties)
+        with self.lock:
+            self.playlist.set_initial_format(clip.source)
+            self.playlist.clips[clip.clip_id] = self._clip_record(clip)
+            self.save('clip_added', {'clip_id': clip.clip_id})
+        return clip
+
+    def update_clip(self, clip_id: str, **properties) -> AudioClip:
+        allowed = {'source_id', 'position', 'source_offset', 'gain', 'playback_rate', 'pitch_semitones'}
+        if set(properties) - allowed:
+            raise ValueError(f'Read-only or unsupported clip attributes: {sorted(set(properties)-allowed)}')
+        with self.lock:
+            clip = self.clip(clip_id)
+            if 'source_id' in properties:
+                properties['source'] = self.sample(properties.pop('source_id'))
+            updated = replace(clip, **properties)
+            self.playlist.clips[clip_id] = self._clip_record(updated)
+            self.save('clip_updated', {'clip_id': clip_id, 'attributes': list(properties)})
+        return updated
+
+    def remove_clip(self, clip_id: str) -> None:
+        with self.lock:
+            del self.playlist.clips[clip_id]
+            self.save('clip_removed', {'clip_id': clip_id})
+
+    def replace_clip(self, clip_id: str, source_ids: list[str]) -> list[AudioClip]:
+        """One atomic arrangement change; original asset remains in the library."""
+        with self.lock:
+            old = self.clip(clip_id)
+            replacements = [replace(old, source=self.sample(s), clip_id=new_id('clip')) for s in source_ids]
+            del self.playlist.clips[clip_id]
+            for clip in replacements:
+                self.playlist.clips[clip.clip_id] = self._clip_record(clip)
+            self.save('clip_replaced', {'old_clip_id': clip_id, 'source_ids': source_ids})
+            return replacements
+
+    def render(self) -> np.ndarray:
+        from .dsp import render_clips, validate_output
+        with self.lock:
+            playlist = self.playlist
+            length = playlist.frame_count(self.state['assets'])
+            limits = self.state.get('render_limits', {})
+            # Bound metadata before loading any source audio.
+            validate_output(playlist.sample_rate, playlist.channels, length, limits)
+            clips = (self.clip(clip_id) for clip_id in playlist.clips)
+            return render_clips(clips, playlist.sample_rate, playlist.channels,
+                                frame_count=length, limits=limits, ffmpeg_path=self.ffmpeg_path)
+
+    def export(self) -> dict:
+        with self.lock:
+            audio = self.render()
+            render_id = new_id('render')
+            path = self.root / 'renders' / f'{render_id}.wav'
+            sf.write(path, audio, self.playlist.sample_rate, subtype='FLOAT')
+            peak = float(np.max(np.abs(audio))) if len(audio) else 0.0
+            record = dict(render_id=render_id, path=str(path), frames=len(audio),
+                          sample_rate=self.playlist.sample_rate, channels=self.playlist.channels,
+                          peak=peak, over_full_scale=peak > 1, playlist=self.playlist.snapshot())
+            self.save('rendered', record)
+            return record

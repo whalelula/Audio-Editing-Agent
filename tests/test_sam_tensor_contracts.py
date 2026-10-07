@@ -7,7 +7,7 @@ import pytest
 import soundfile as sf
 torch = pytest.importorskip("torch", reason="SAM tensor contracts require the SAM Conda environment")
 
-from speech_agent.engines.sam_runtime import SamRuntime, decode_sequentially
+from speech_agent.models.sam.runtime import SamRuntime, decode_sequentially
 
 
 def fixture_runtime(tmp_path):

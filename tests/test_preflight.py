@@ -1,4 +1,5 @@
-from speech_agent import preflight
+from speech_agent.installation import preflight
+from speech_agent.models.sam import checks as sam_checks
 
 
 def test_missing_weights_are_actionable_not_key_errors(tmp_path):
@@ -66,8 +67,8 @@ def test_clap_offline_cache_failure_is_actionable(tmp_path,monkeypatch):
     import sys
     def unavailable(*args,**kwargs):
         return subprocess.CompletedProcess(args[0],1,'','Roberta cache incomplete')
-    monkeypatch.setattr(preflight.subprocess,'run',unavailable)
-    result=preflight.clap_cache_check({'python':sys.executable,'hf_cache':str(tmp_path)})
+    monkeypatch.setattr(sam_checks.subprocess,'run',unavailable)
+    result=sam_checks.clap_cache_check({'python':sys.executable,'hf_cache':str(tmp_path)})
     assert not result['ok']
     assert 'roberta-base' in result['detail']
     assert 'sam.hf_cache' in result['detail']
@@ -84,5 +85,5 @@ def test_clap_cache_check_preserves_transformers_cache_like_worker(tmp_path,monk
         env=kwargs['env']
         valid=env.get('TRANSFORMERS_CACHE')==inherited and env.get('HF_HUB_CACHE')==configured
         return subprocess.CompletedProcess(args[0],0 if valid else 1,'','preflight cache differs from worker')
-    monkeypatch.setattr(preflight.subprocess,'run',check_cache)
-    assert preflight.clap_cache_check({'python':sys.executable,'hf_cache':configured})['ok']
+    monkeypatch.setattr(sam_checks.subprocess,'run',check_cache)
+    assert sam_checks.clap_cache_check({'python':sys.executable,'hf_cache':configured})['ok']

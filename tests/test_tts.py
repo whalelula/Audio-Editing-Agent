@@ -1,11 +1,13 @@
 """Generation is a distinct input role, not an edit of fake silence."""
+from speech_agent.execution.operations import OperationLog
+from speech_agent.execution import TurnContext
 from pathlib import Path
 import numpy as np
 import pytest
 import soundfile as sf
-from speech_agent.project import Project
-from speech_agent.service import AgentService, TOOLS
-from speech_agent.engines.runtime import validate_edit_task
+from speech_agent.audio import Project
+from speech_agent.execution.tools import ToolExecutor, TOOLS
+from speech_agent.models.auk.contracts import validate_edit_task
 
 
 class Engines:
@@ -22,78 +24,63 @@ class Engines:
 class Perception:
     def __init__(self): self.status='pass'; self.reviews=[]; self.transcriptions=[]
     def transcribe(self,path): self.transcriptions.append(path); return 'Different reference words'
-    def judge_generation(self,*args,**kwargs):
+    def review(self,*args,**kwargs):
         self.reviews.append((args,kwargs)); return {'status':self.status}
-    def judge(self,*args,**kwargs): raise AssertionError('Generation must not use preservation judge')
 
 
 @pytest.fixture
 def tts(tmp_path):
-    p=Project.create(tmp_path/'project',None,'Say Hello world in a calm voice')
-    return AgentService(p,{},engines=Engines(),perception=Perception())
+    p=Project.create(tmp_path/'project',None)
+    return ToolExecutor(p,{},engines=Engines(),perception=Perception(), context=TurnContext.create(p.root, 'Say Hello world in a calm voice'))
 
 
 def test_only_new_editing_tools_are_exposed():
-    assert {t['name'] for t in TOOLS if t['plugin']=='editing'}=={'sam-separation-tool','AuK-tool'}
-    assert 'separation' not in {t['plugin'] for t in TOOLS}
+    assert {t['name'] for t in TOOLS if t['plugin']=='editing'}=={'AuK-edit-tool','StableAudio-edit-tool','ACEStep-edit-tool'}
+    assert {t['name'] for t in TOOLS if t['plugin']=='generation'}=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool'}
+    assert {t['name'] for t in TOOLS if t['plugin']=='separation'}=={'sam-separation-tool','ACEStep-separate-tool'}
 
 
 def test_empty_project_has_no_fake_audio(tts):
     assert tts.project.original_sample_id is None
-    assert not tts.project.state['assets'] and not tts.project.state['clips']
-    assert tts.project.state['sample_rate'] is None
-    assert tts.prepare_initial_profile() is None
+    assert not tts.project.state['assets'] and not tts.project.state['playlist']['clips']
+    assert tts.project.state['playlist']['sample_rate'] is None
     with pytest.raises(ValueError,match='playback|empty'):
         tts.project.export()
 
 
-def test_instruct_tts_places_only_through_planning_and_reviews_generation(tts):
-    result=tts.call('AuK-tool',{'instruction':'Say Hello world in a calm voice'})
-    assert not tts.project.state['clips'] and not tts.perception.transcriptions
-    assert tts.project.state['sample_rate']==24000 and tts.project.state['channels']==1
+def test_instruct_tts_places_only_through_playing_and_reviews_generation(tts):
+    result=tts.call('AuK-generate-tool',{'instruction':'Say Hello world in a calm voice'})
+    assert not tts.project.state['playlist']['clips'] and not tts.perception.transcriptions
+    assert tts.project.state['playlist']['sample_rate'] is None and tts.project.state['playlist']['channels'] is None
     assert tts.engines.requests[0]['source'] is None
     assert result['operation']=='instruct_tts'
-    provenance=tts.project.sample(result['sample_id']).provenance
-    assert provenance['operation']=='instruct_tts' and 'parent_sample_id' not in provenance
-    tts.call('review_result',{'sample_id':result['sample_id']})
-    tts.call('planning_add',{'sample_id':result['sample_id']})
+    provenance=OperationLog(tts.project.root).for_sample(result['sample_id'])
+    assert provenance['operation']=='instruct_tts' and 'input_sample_id' not in provenance
+    tts.call('omni_review',{'criteria':'Assess requested speech quality','sample_id':result['sample_id']})
+    tts.call('playing_add',{'sample_id':result['sample_id']})
     rendered=tts.call('mixing_render',{})
-    review=tts.call('review_result',{'render_id':rendered['render_id']})
+    review=tts.call('omni_review',{'criteria': 'Say Hello world in a calm voice','render_id':rendered['render_id']})
     assert review['status']=='pass' and len(tts.perception.reviews)==2
-    assert tts.call('workflow_finish',{'render_id':rendered['render_id']})['status']=='pass'
+    assert tts.call('workflow_finish',{'render_id':rendered['render_id']})['status']=='completed'
 
 
 def test_reference_is_not_original_or_played(tmp_path):
     ref=tmp_path/'ref.wav'; sf.write(ref,np.ones(1600)*.1,16000)
-    p=Project.create(tmp_path/'p',None,'Say Hello world',reference_audio=ref)
-    assert p.original_sample_id is None and not p.state['clips']
-    assert p.state['sample_rate'] is None
-    s=AgentService(p,{},engines=Engines(),perception=Perception())
+    p=Project.create(tmp_path/'p',None,reference_audio=ref)
+    assert p.original_sample_id is None and not p.state['playlist']['clips']
+    assert p.state['playlist']['sample_rate'] is None
+    s=ToolExecutor(p,{},engines=Engines(),perception=Perception(), context=TurnContext.create(p.root, 'Say Hello world'))
     ref_id=p.state['reference_sample_id']
-    result=s.call('AuK-tool',{'reference_sample_id':ref_id,'instruction':'Say Hello world'})
-    assert p.state['sample_rate']==24000
-    provenance=p.sample(result['sample_id']).provenance
-    assert provenance['reference_sample_id']==ref_id and 'parent_sample_id' not in provenance
-    s.call('review_result',{'sample_id':result['sample_id']})
+    result=s.call('AuK-generate-tool',{'reference_sample_id':ref_id,'instruction':'Say Hello world'})
+    assert p.state['playlist']['sample_rate'] is None
+    provenance=OperationLog(p.root).for_sample(result['sample_id'])
+    assert provenance['reference_sample_id']==ref_id and 'input_sample_id' not in provenance
+    s.call('playing_add', {'sample_id':result['sample_id']})
+    render=s.call('mixing_render', {})
+    s.call('omni_review', {'criteria': s.context.instruction, 'reference_sample_id': ref_id, 'render_id':render['render_id']})
     assert s.perception.reviews[0][1]['reference_path']==p.sample(ref_id).file_path
 
 
-def test_one_generation_chain_cannot_change_role_instruction_or_seed_to_retry(tts):
-    args={'instruction':'Say Hello world'}
-    first=tts.call('AuK-tool',args)
-    for changed in ({**args,'seed':12},{'instruction':'Say something else'}):
-        with pytest.raises(ValueError,match='correction|generation'):
-            tts.call('AuK-tool',changed)
-    tts.perception.status='fail'
-    tts.call('review_result',{'sample_id':first['sample_id']})
-    with pytest.raises(ValueError,match='original|request'):
-        tts.call('AuK-tool',{'instruction':'Say something else','correction':True})
-    assert tts.project.state['run']['corrections_used']==0
-    second=tts.call('AuK-tool',{**args,'seed':1,'correction':True})
-    tts.call('review_result',{'sample_id':second['sample_id']})
-    with pytest.raises(ValueError,match='correction'):
-        tts.call('AuK-tool',{**args,'correction':True})
-    assert len(tts.engines.requests)==2
 
 
 @pytest.mark.parametrize('args',[
@@ -101,7 +88,7 @@ def test_one_generation_chain_cannot_change_role_instruction_or_seed_to_retry(tt
     {'target_duration':float('nan')}, {'target_duration':float('inf')}, {'edit_kind':'content'},
 ])
 def test_bad_generation_arguments_do_not_start_engine(tts,args):
-    with pytest.raises(ValueError): tts.call('AuK-tool',{'instruction':'Say hello',**args})
+    with pytest.raises(ValueError): tts.call('AuK-generate-tool',{'instruction':'Say hello',**args})
     assert not tts.engines.requests
 
 
@@ -119,17 +106,18 @@ def test_pe_must_match_audio_role(task,role,allowed):
 
 def test_runtime_instruct_tts_has_no_audio_message_and_uses_duration(tmp_path):
     from types import SimpleNamespace
-    from speech_agent.engines.runtime import AukRuntime
+    from speech_agent.models.auk.runtime import AukRuntime
     runtime=AukRuntime.__new__(AukRuntime)
-    runtime.config={'checkpoint':'test'}
+    runtime.config={'checkpoint':'test','cfg_strength':3.5}
     received=[]
     def generate(messages,**kwargs):
         received.append((messages,kwargs)); return np.ones(2400)*.1,24000
     runtime.model=SimpleNamespace(generate=generate)
-    runtime._generate(None,'Speak hello',tmp_path,7,2.5)
+    result=runtime._generate(None,'Speak hello',tmp_path,7,2.5)
     messages,kwargs=received[0]
     assert messages==[{'role':'user','content':[{'type':'text','text':'Speak hello'}]}]
     assert kwargs['audio'] is None and kwargs['gen_seconds']==2.5
+    assert result['metadata']['cfg_strength']==kwargs['cfg_strength']==3.5
     for value in [None,0,float('nan'),float('inf')]:
         with pytest.raises(ValueError): runtime._generate(None,'Speak hello',tmp_path,7,value)
     assert len(received)==1
@@ -137,7 +125,7 @@ def test_runtime_instruct_tts_has_no_audio_message_and_uses_duration(tmp_path):
 
 def test_engine_manager_no_reference_requires_no_transcript(tmp_path,monkeypatch):
     from types import SimpleNamespace
-    from speech_agent.engines import EngineManager
+    from speech_agent.models import EngineManager
     monkeypatch.setenv('TTS_PE_KEY','test')
     manager=EngineManager({'auk':{},'deepseek':{'api_key_env':'TTS_PE_KEY'}})
     requests=[]
@@ -152,7 +140,7 @@ def test_engine_manager_no_reference_requires_no_transcript(tmp_path,monkeypatch
 def test_runtime_pe_duration_override_and_role_validation(tmp_path,monkeypatch):
     import sys, types
     from contextlib import contextmanager
-    from speech_agent.engines.runtime import AukRuntime
+    from speech_agent.models.auk.runtime import AukRuntime
     prepared=types.SimpleNamespace(task_type='instruct_tts',instruction='prepared',gen_seconds=3.2,
         debug_dict=lambda **kwargs:{'task_type':'instruct_tts','prepared_params':{'text':'hello'}})
     observations=[]
@@ -181,75 +169,115 @@ def test_runtime_pe_duration_override_and_role_validation(tmp_path,monkeypatch):
 
 def test_final_generation_judge_selected_even_when_project_has_original(tmp_path):
     src=tmp_path/'original.wav';sf.write(src,np.ones(800)*.1,8000)
-    p=Project.create(tmp_path/'p',src,'Generate speech saying Hello world')
-    s=AgentService(p,{},engines=Engines(),perception=Perception())
-    result=s.call('AuK-tool',{'instruction':'Generate speech saying Hello world'})
-    s.call('planning_replace',{'clip_id':p.clips()[0].clip_id,'source_ids':[result['sample_id']]})
+    p=Project.create(tmp_path/'p',src)
+    s=ToolExecutor(p,{},engines=Engines(),perception=Perception(), context=TurnContext.create(p.root, 'Generate speech saying Hello world'))
+    result=s.call('AuK-generate-tool',{'instruction':'Generate speech saying Hello world'})
+    s.call('playing_replace',{'clip_id':p.clips()[0].clip_id,'source_ids':[result['sample_id']]})
     render=s.call('mixing_render',{})
-    assert s.call('review_result',{'render_id':render['render_id']})['status']=='pass'
+    assert s.call('omni_review',{'criteria': s.context.instruction,'render_id':render['render_id']})['status']=='pass'
     assert len(s.perception.reviews)==1
 
 
-def test_tts_judge_worker_timeout_does_not_authorize_correction(monkeypatch):
-    from speech_agent.perception_process import BoundedQwenPerception
-    from speech_agent.engines import EngineTimeout
+def test_tts_judge_worker_timeout_returns_judge_error(monkeypatch):
+    from speech_agent.perception.process import BoundedQwenPerception
+    from speech_agent.models import EngineTimeout
     client=BoundedQwenPerception({})
     def timeout(payload):raise EngineTimeout('test deadline')
     monkeypatch.setattr(client._worker,'request',timeout)
-    try: assert client.judge_generation('/not/read','Say hello')['status']=='judge_error'
+    try: assert client.review('/not/read','Say hello')['status']=='judge_error'
     finally:client.close()
 
 
-@pytest.mark.parametrize('placement',['planning_add','planning_replace'])
-def test_exhausted_failed_candidate_can_be_delivered_without_new_correction(tts,placement,tmp_path):
-    args={'instruction':'Say Hello world'}
-    first=tts.call('AuK-tool',args)
-    tts.perception.status='fail'
-    tts.call('review_result',{'sample_id':first['sample_id']})
-    second=tts.call('AuK-tool',{**args,'correction':True,'seed':1})
-    failed=tts.call('review_result',{'sample_id':second['sample_id']})
-    if placement=='planning_add':
-        with pytest.raises(ValueError):
-            tts.call(placement,{'sample_id':second['sample_id'],'properties':{'gain':2}})
-        tts.call(placement,{'sample_id':second['sample_id']})
-    else:
-        # Pre-existing playback may need replacing with the final failed candidate.
-        clip=tts.project.add_clip(first['sample_id'])
-        tts.call(placement,{'clip_id':clip.clip_id,'source_ids':[second['sample_id']]})
-    assert tts.project.state['run']['corrections_used']==1
-    with pytest.raises(ValueError):
-        tts.call('planning_update',{'clip_id':tts.project.clips()[0].clip_id,'properties':{'gain':2}})
-    tts.perception.status='pass'  # No additional chance to turn the failure into a pass.
-    render=tts.call('mixing_render',{})
-    review=tts.call('review_result',{'render_id':render['render_id']})
-    assert review['status']=='fail' and review['origin_review_id']==failed['review_id']
-    assert len(tts.perception.reviews)==2
-    report=tts.call('workflow_finish',{'render_id':render['render_id']})
-    assert report['status']=='fail' and Path(report['output_path']).exists()
-    assert tts.finalize_after_agent()==report
 
 
-@pytest.mark.parametrize('status',['uncertain','judge_error'])
-def test_unchanged_tts_review_cannot_be_overridden_by_render_id(tts,status):
-    generated=tts.call('AuK-tool',{'instruction':'Say Hello world'})
-    tts.perception.status=status
-    original=tts.call('review_result',{'sample_id':generated['sample_id']})
-    tts.call('planning_add',{'sample_id':generated['sample_id']})
-    tts.perception.status='pass'
-    render=tts.call('mixing_render',{})
-    review=tts.call('review_result',{'render_id':render['render_id']})
-    assert review['status']==status and review['origin_review_id']==original['review_id']
-    assert len(tts.perception.reviews)==1
-    assert tts.call('workflow_finish',{'render_id':render['render_id']})['status']==status
 
 
 def test_real_dsp_correction_can_be_reviewed_again(tts):
-    generated=tts.call('AuK-tool',{'instruction':'Say Hello world'})
-    clip=tts.call('planning_add',{'sample_id':generated['sample_id']})
+    generated=tts.call('AuK-generate-tool',{'instruction':'Say Hello world'})
+    clip=tts.call('playing_add',{'sample_id':generated['sample_id']})
     tts.perception.status='fail'
-    tts.call('review_result',{'sample_id':generated['sample_id']})
-    tts.call('planning_update',{'clip_id':clip['clip_id'],'properties':{'gain':.5},'correction':True})
+    tts.call('omni_review',{'criteria':'Assess requested speech quality','sample_id':generated['sample_id']})
+    tts.call('playing_update',{'clip_id':clip['clip_id'],'properties':{'gain':.5}})
     render=tts.call('mixing_render',{})
     tts.perception.status='pass'
-    assert tts.call('review_result',{'render_id':render['render_id']})['status']=='pass'
+    assert tts.call('omni_review',{'criteria': tts.context.instruction,'render_id':render['render_id']})['status']=='pass'
     assert len(tts.perception.reviews)==2
+
+
+def test_generation_can_adjust_instruction_seed_role_and_edit_candidate(tts):
+    first=tts.call('AuK-generate-tool',{'instruction':'Say Hello world'})
+    second=tts.call('AuK-generate-tool',{'instruction':'Say Hello again','seed':12})
+    third=tts.call('AuK-generate-tool',{'reference_sample_id':first['sample_id'], 'instruction':'Say another sentence'})
+    fourth=tts.call('AuK-edit-tool',{'sample_id':second['sample_id'], 'instruction':'Make happier'})
+    assert len({r['sample_id'] for r in (first,second,third,fourth)})==4
+    assert [r['operation'] for r in tts.engines.requests]==['instruct_tts','instruct_tts','zero_shot_tts','edit']
+    assert not tts.project.state['playlist']['clips']
+
+
+def test_multiple_generations_final_review_uses_full_user_request(tts):
+    for text in ['Say Hello', 'Say world']:
+        result=tts.call('AuK-generate-tool',{'instruction':text})
+        tts.call('playing_add',{'sample_id':result['sample_id']})
+    render=tts.call('mixing_render',{})
+    tts.call('omni_review',{'criteria': tts.context.instruction,'render_id':render['render_id']})
+    assert tts.perception.reviews[-1][0][1]==tts.context.instruction
+    assert tts.perception.reviews[-1][1].get('target_text') is None
+
+
+def test_generated_replacement_remains_tts_after_followup_edit(tmp_path):
+    source=tmp_path/'original.wav';sf.write(source,np.ones(800)*.1,8000)
+    project=Project.create(tmp_path/'project',source)
+    s=ToolExecutor(project,{},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Generate speech saying Hello world'))
+    generated=s.call('AuK-generate-tool',{'instruction':'Generate speech saying Hello world'})
+    edited=s.call('AuK-edit-tool',{'sample_id':generated['sample_id'],'instruction':'Make happier'})
+    s.call('playing_replace',{'clip_id':project.clips()[0].clip_id,'source_ids':[edited['sample_id']]})
+    render=s.call('mixing_render',{})
+    assert s.call('omni_review',{'criteria': s.context.instruction,'render_id':render['render_id']})['status']=='pass'
+    assert s.perception.reviews[-1][0][1]==s.context.instruction
+
+
+def test_multiple_generated_clips_preserve_shared_voice_reference(tmp_path):
+    source=tmp_path/'original.wav';sf.write(source,np.ones(800)*.1,8000)
+    project=Project.create(tmp_path/'project',source)
+    s=ToolExecutor(project,{},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Generate two phrases in the input speaker voice'))
+    outputs=[]
+    for words in ['Hello', 'world']:
+        r=s.call('AuK-generate-tool',{'reference_sample_id':project.original_sample_id,
+                            'instruction':f'Generate speech saying {words} in the reference voice'})
+        outputs.append(r['sample_id'])
+    s.call('playing_replace',{'clip_id':project.clips()[0].clip_id,'source_ids':outputs})
+    render=s.call('mixing_render',{})
+    s.call('omni_review',{'criteria': s.context.instruction,'render_id':render['render_id']})
+    assert s.perception.reviews[-1][1]['reference_path'] is None
+    s.call('omni_review', {'criteria': 'Preserve the reference speaker in both phrases',
+           'render_id': render['render_id'], 'reference_sample_id': project.original_sample_id})
+    assert s.perception.reviews[-1][1]['reference_path']==project.sample(project.original_sample_id).file_path
+
+
+def test_review_does_not_infer_reference_from_generation_lineage(tts,tmp_path):
+    ids=[]
+    for i in range(2):
+        path=tmp_path/f'voice-{i}.wav';sf.write(path,np.ones(800)*(.1+i*.1),8000)
+        reference=tts.project.import_asset(path)
+        result=tts.call('AuK-generate-tool',{'reference_sample_id':reference.sample_id,'instruction':f'Say phrase {i}'})
+        tts.call('playing_add',{'sample_id':result['sample_id']})
+    render=tts.call('mixing_render',{})
+    verdict=tts.call('omni_review',{'criteria': tts.context.instruction,'render_id':render['render_id']})
+    assert verdict['status']=='pass'
+    assert tts.perception.reviews[-1][1]['reference_path'] is None
+    assert verdict['criteria'] == 'Say Hello world in a calm voice'  # No hidden lineage policy.
+
+
+def test_tts_reference_chain_keeps_task_reference_in_final_review(tmp_path):
+    ref=tmp_path/'ref.wav';sf.write(ref,np.ones(800)*.1,8000)
+    project=Project.create(tmp_path/'project',None,reference_audio=ref)
+    s=ToolExecutor(project,{},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Generate Hello in the supplied reference voice'))
+    task_ref=project.state['reference_sample_id']
+    first=s.call('AuK-generate-tool',{'reference_sample_id':task_ref,'instruction':'Generate Hello'})
+    second=s.call('AuK-generate-tool',{'reference_sample_id':first['sample_id'],'instruction':'Generate Hello clearly'})
+    s.call('playing_add',{'sample_id':second['sample_id']})
+    render=s.call('mixing_render',{})
+    s.call('omni_review',{'criteria': s.context.instruction,'render_id':render['render_id']})
+    s.call('omni_review', {'criteria': 'Preserve supplied voice, say Hello clearly',
+           'render_id': render['render_id'], 'reference_sample_id': task_ref})
+    assert s.perception.reviews[-1][1]['reference_path']==project.sample(task_ref).file_path

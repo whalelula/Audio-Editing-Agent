@@ -22,12 +22,12 @@
 
 使用 4 秒语音；混合用例在其上叠加持续双频背景音。所有输入资产与导入前字节一致，最终输出与工程重新渲染逐点一致。音量任务精确为 0.5 倍。混合任务最终只播放编辑语音和背景两个片段，不叠加原始输入。
 
-结果、音频和完整记录保存在：
+以下为当时本机保存记录的位置，不纳入 Git，当前工作目录中未包含这些文件；路径仅用于追溯历史：
 
-- [音量任务](../.runtime/acceptance/gain-final/report.json)
-- [改字任务](../.runtime/acceptance/content/report.json)
-- [混合任务](../.runtime/acceptance/mixed-final/report.json)
-- [结构化验收汇总](../.runtime/acceptance/summary.json)
+- 音量任务：`.runtime/acceptance/gain-final/report.json`
+- 改字任务：`.runtime/acceptance/content/report.json`
+- 混合任务：`.runtime/acceptance/mixed-final/report.json`
+- 结构化验收汇总：`.runtime/acceptance/summary.json`
 
 这些是开发用例的验证，不是 MMAE 全集得分，也不保证任意输入都能通过。
 
@@ -51,4 +51,8 @@
 - 真实混合音频任务完成 SAM 分离、AuK 改字、重组，编辑和最终 Qwen 评审均为 pass；未使用业务修正。
 - 确认没有进程使用旧环境后，删除项目内的旧 Python 环境目录；历史资产和记录保留。
 
-[迁移后的真实任务报告](../.runtime/conda-acceptance/report.json) · [环境记录](../.runtime/conda-acceptance/environment.json) · [依赖版本对比](../.runtime/conda-dependency-comparison.json)
+以下同为当时的本机记录，当前工作目录中未包含这些文件：
+
+- 迁移后的真实任务报告：`.runtime/conda-acceptance/report.json`
+- 环境记录：`.runtime/conda-acceptance/environment.json`
+- 依赖版本对比：`.runtime/conda-dependency-comparison.json`

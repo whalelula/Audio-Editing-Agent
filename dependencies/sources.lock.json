@@ -1,0 +1,67 @@
+{
+  "sources": {
+    "dsh": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "commit": "639ed015397290b3745d163aafe02ffee4aa3f84",
+      "version": "0.2.0-rc.2",
+      "package": "@deepseek-ai/dsh"
+    },
+    "auk": {
+      "repository": "https://github.com/Tencent-Hunyuan/AuK.git",
+      "commit": "fa94a87d3d47905a9f3de2bf7f7a22c0471fe61e"
+    },
+    "sam": {
+      "repository": "https://github.com/facebookresearch/sam-audio.git",
+      "commit": "bb4c6999d2677c7402360e426afc01ddfad6dce0"
+    },
+    "qwen": {
+      "repository": "https://github.com/QwenLM/Qwen-MM-Plugins.git",
+      "commit": "bec91822b7682d700a9156cba80fe4eac4740dbf"
+    },
+    "stable_audio": {
+      "repository": "https://github.com/Stability-AI/stable-audio-3.git",
+      "commit": "779434a908193105335fd8d833418603625b2859"
+    },
+    "ace_step": {
+      "repository": "https://github.com/ace-step/ACE-Step-1.5.git",
+      "commit": "ca1e85fe9430179831e6bc6be790c332190a3866"
+    }
+  },
+  "node": {
+    "version": "24.19.0",
+    "package": "nodejs=24.19.0=h50021de_1"
+  },
+  "pnpm": "11.7.0",
+  "ffmpeg": {
+    "version": "7.0.2",
+    "url": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-7.0.2-amd64-static.tar.xz"
+  },
+  "python": {
+    "main": "3.11.16",
+    "auk": "3.10.21",
+    "sam": "3.11.16",
+    "stable_audio": "3.11.16",
+    "ace_step": "3.11.16"
+  },
+  "weights": {
+    "ace_step": {
+      "base": {
+        "repository": "ACE-Step/acestep-v15-base",
+        "revision": "e432212fec32b8965a14ffa57ae653438d6abd14"
+      },
+      "common": {
+        "repository": "ACE-Step/Ace-Step1.5",
+        "revision": "19671f406d603126926c1b7e2adc169acbcade22"
+      }
+    },
+    "stable_audio": {
+      "repository": "stabilityai/stable-audio-3-medium",
+      "revision": "27b5a21b791b1b033d193a9e1e3ce78493f102f9"
+    }
+  },
+  "dsh_build": {
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "@types/node": "24.19.1"
+  }
+}

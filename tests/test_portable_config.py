@@ -1,6 +1,6 @@
 import json
 import pytest
-import speech_agent.config as config
+import speech_agent.configuration.loader as config
 
 
 def fixture_root(tmp_path, monkeypatch):
@@ -78,3 +78,169 @@ def test_sam_accepts_explicit_inference_options(tmp_path,monkeypatch,spans,count
     cfg=config.load_settings()['sam']
     assert cfg['predict_spans'] is spans
     assert cfg['reranking_candidates']==count
+
+
+def test_overridden_unresolved_path_does_not_block_loading(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    monkeypatch.delenv('UNSET_OLD_WEIGHTS', raising=False)
+    (root/'config/local.json').write_text(json.dumps({'auk': {
+        'checkpoint': '${UNSET_OLD_WEIGHTS}/old', 'config': '../weights/config.yaml',
+    }}))
+    directory = tmp_path/'override'
+    directory.mkdir()
+    explicit = directory/'settings.json'
+    explicit.write_text(json.dumps({'auk': {'checkpoint': './new.safetensors'}}))
+    cfg = config.load_settings(explicit)
+    assert cfg['auk']['checkpoint'] == str(directory/'new.safetensors')
+    assert cfg['auk']['config'] == str(root/'weights/config.yaml')
+
+
+def test_unused_model_path_does_not_block_audio_configuration(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    monkeypatch.delenv('UNSET_INACTIVE_WEIGHTS', raising=False)
+    (root/'config/local.json').write_text(json.dumps({
+        'auk': {'checkpoint': '${UNSET_INACTIVE_WEIGHTS}/auk'},
+        'model_services': {'enabled': []},
+    }))
+    assert config.load_settings()['model_services']['enabled'] == []
+
+
+@pytest.mark.parametrize('patch', [{'plugnis': {}}, {'auk': {'checkpont': 'weights'}},
+                                  {'dsh': {'timeot_seconds': 10}}])
+def test_unknown_configuration_fields_are_errors(tmp_path, monkeypatch, patch):
+    root = fixture_root(tmp_path, monkeypatch)
+    (root/'config/local.json').write_text(json.dumps(patch))
+    with pytest.raises(ValueError, match='Unknown configuration'):
+        config.load_settings()
+
+
+def test_explicit_model_use_validates_deferred_path_and_keeps_its_origin(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    monkeypatch.delenv('LATER_MODEL_ROOT', raising=False)
+    (root/'config/local.json').write_text(json.dumps({
+        'auk': {'checkpoint': '${LATER_MODEL_ROOT}/auk'}, 'model_services': {'enabled': []},
+    }))
+    cfg = config.load_settings()
+    with pytest.raises(ValueError, match='LATER_MODEL_ROOT'):
+        config.resolve_required_paths(cfg, ['auk'])
+    monkeypatch.setenv('LATER_MODEL_ROOT', '../new-weights')
+    config.resolve_required_paths(cfg, ['auk'])
+    assert cfg['auk']['checkpoint'] == str(root/'new-weights/auk')
+
+
+def test_deferred_credential_path_keeps_config_directory_when_environment_becomes_available(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    monkeypatch.delenv('LATER_KEY_FOLDER', raising=False)
+    for variable in ('TEST_DEFERRED_KEY', 'DEEPSEEK_API_KEY'):
+        monkeypatch.setenv(variable, '')
+    (root/'config/local.json').write_text(json.dumps({'deepseek': {
+        'api_key_file': '${LATER_KEY_FOLDER}/key', 'api_key_env': 'TEST_DEFERRED_KEY',
+    }}))
+    cfg = config.load_settings()
+    directory = root/'config/keys'
+    directory.mkdir()
+    (directory/'key').write_text('fixture-secret')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('LATER_KEY_FOLDER', 'keys')
+    assert config.load_credentials({'deepseek': cfg['deepseek']})['deepseek'] is True
+
+
+def test_dsh_model_layers_are_independent_of_pe(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    monkeypatch.setenv('DEEPSEEK_MODEL', 'pe-model')
+    monkeypatch.setenv('DEEPSEEK_BASE_URL', 'https://pe.test/v1')
+    monkeypatch.setenv('DSH_MODEL', 'main-env')
+    monkeypatch.setenv('DSH_BASE_URL', 'https://main.test/anthropic')
+    monkeypatch.setenv('DSH_MAX_TOKENS', '4096')
+    cfg = config.load_settings()
+    assert cfg['deepseek']['model'] == 'pe-model'
+    assert cfg['dsh']['model'] == 'main-env'
+    assert cfg['dsh']['base_url'] == 'https://main.test/anthropic'
+    assert cfg['dsh']['max_tokens'] == 4096
+    (root/'config/local.json').write_text(json.dumps({'dsh': {'model':'main-local'}}))
+    explicit = tmp_path/'explicit.json'
+    explicit.write_text(json.dumps({'dsh': {'model': 'main-explicit'}}))
+    assert config.load_settings()['dsh']['model'] == 'main-local'
+    assert config.load_settings(explicit)['dsh']['model'] == 'main-explicit'
+    assert config.load_settings(explicit)['deepseek']['model'] == 'pe-model'
+
+
+def test_dsh_credential_file_does_not_replace_pe_key(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    (root/'config/key').write_text('main-secret')
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'pe-secret')
+    monkeypatch.delenv('MAIN_AGENT_KEY', raising=False)
+    (root/'config/local.json').write_text(json.dumps({'dsh': {
+        'api_key_env': 'MAIN_AGENT_KEY', 'api_key_file': 'key'}}))
+    cfg = config.load_settings()
+    assert config.load_credentials(cfg)['dsh'] is True
+    assert config.os.environ['MAIN_AGENT_KEY'] == 'main-secret'
+    assert config.os.environ['DEEPSEEK_API_KEY'] == 'pe-secret'
+    assert 'main-secret' not in json.dumps(config.safe_config(cfg))
+
+
+@pytest.mark.parametrize('field,value', [('max_tokens', 0), ('max_tokens', -1),
+    ('max_tokens', True), ('max_tokens', '8192')])
+def test_dsh_rejects_invalid_output_limit(tmp_path, monkeypatch, field, value):
+    root = fixture_root(tmp_path, monkeypatch)
+    (root/'config/local.json').write_text(json.dumps({'dsh': {field: value}}))
+    with pytest.raises(ValueError, match='dsh.max_tokens'):
+        config.load_settings()
+
+
+@pytest.mark.parametrize('effort', ['off', 'low', 'high', 'max'])
+def test_dsh_reasoning_effort_respects_configuration_layers(tmp_path, monkeypatch, effort):
+    root = fixture_root(tmp_path, monkeypatch)
+    defaults = root/'config/default.json'
+    settings = json.loads(defaults.read_text())
+    settings['dsh']['reasoning_effort'] = 'high'
+    defaults.write_text(json.dumps(settings))
+    assert config.load_settings()['dsh']['reasoning_effort'] == 'high'
+    (root/'config/local.json').write_text(json.dumps({'dsh': {'reasoning_effort': effort}}))
+    assert config.load_settings()['dsh']['reasoning_effort'] == effort
+    explicit = tmp_path/'explicit.json'
+    explicit.write_text(json.dumps({'dsh': {'reasoning_effort': 'low'}}))
+    assert config.load_settings(explicit)['dsh']['reasoning_effort'] == 'low'
+
+
+@pytest.mark.parametrize('effort', ['medium', 'HIGH', ' high ', '', None, True, 1, [], {}])
+def test_dsh_rejects_invalid_reasoning_effort(tmp_path, monkeypatch, effort):
+    root = fixture_root(tmp_path, monkeypatch)
+    (root/'config/local.json').write_text(json.dumps({'dsh': {'reasoning_effort': effort}}))
+    with pytest.raises(ValueError, match=r'dsh.reasoning_effort must'):
+        config.load_settings()
+
+
+def test_dsh_can_share_pe_file_credential_without_sharing_model_settings(tmp_path, monkeypatch):
+    root = fixture_root(tmp_path, monkeypatch)
+    (root/'config/pe-key').write_text('shared-secret')
+    monkeypatch.delenv('DEEPSEEK_API_KEY', raising=False)
+    (root/'config/local.json').write_text(json.dumps({'deepseek': {'api_key_file':'pe-key'}}))
+    cfg = config.load_settings()
+    credentials = config.load_credentials(cfg)
+    assert credentials['deepseek'] is True
+    assert credentials['dsh'] is True
+
+
+def test_custom_main_agent_credential_is_redacted_from_errors():
+    from speech_agent.models.errors import redact_secrets
+    cfg={'dsh':{'api_key_env':'MAIN_ONLY_KEY'}}
+    assert redact_secrets('Provider failed: main-sensitive-token',cfg,
+                          {'MAIN_ONLY_KEY':'main-sensitive-token'})=='Provider failed: [REDACTED]'
+
+
+@pytest.mark.parametrize('main_source', ['environment', 'file'])
+def test_custom_pe_credential_does_not_replace_independent_main_default(tmp_path, monkeypatch, main_source):
+    monkeypatch.setenv('PE_ONLY_KEY', 'independent-pe-token')
+    cfg={'deepseek': {'api_key_env':'PE_ONLY_KEY'},
+         'dsh': {'api_key_env':'DEEPSEEK_API_KEY'}}
+    if main_source=='environment':
+        monkeypatch.setenv('DEEPSEEK_API_KEY', 'independent-main-token')
+    else:
+        monkeypatch.delenv('DEEPSEEK_API_KEY', raising=False)
+        key=tmp_path/'main-key';key.write_text('independent-main-token')
+        cfg['dsh']['api_key_file']=str(key)
+    credentials=config.load_credentials(cfg)
+    assert credentials=={'deepseek':True,'dsh':True}
+    assert config.os.environ['PE_ONLY_KEY']=='independent-pe-token'
+    assert config.os.environ['DEEPSEEK_API_KEY']=='independent-main-token'

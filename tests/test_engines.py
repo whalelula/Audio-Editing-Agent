@@ -11,7 +11,7 @@ import pytest
 
 def api():
     try:
-        return importlib.import_module('speech_agent.engines')
+        return importlib.import_module('speech_agent.models')
     except ModuleNotFoundError:
         pytest.fail('engine implementation is absent')
 
@@ -62,16 +62,13 @@ def test_worker_crash_and_model_error_are_explicit(tmp_path):
         assert worker.request({})['pid'] > 0
 
 
-def test_edit_validates_transcript_and_credentials_before_model_start(tmp_path, monkeypatch):
+def test_edit_validates_transcript_before_contacting_service(tmp_path):
     module = api()
     source = tmp_path / 'source.wav'
     source.write_bytes(b'untouched')
-    monkeypatch.delenv('SPEECH_TEST_KEY', raising=False)
-    manager = module.EngineManager({'deepseek': {'api_key_env': 'SPEECH_TEST_KEY'}})
+    manager = module.EngineManager({})
     with pytest.raises(ValueError, match='transcript'):
         manager.edit(str(source), 'Change word', str(tmp_path))
-    with pytest.raises(module.EngineError, match='SPEECH_TEST_KEY'):
-        manager.edit(str(source), 'Change word', str(tmp_path), transcript='hello')
     assert source.read_bytes() == b'untouched'
     assert not manager.workers
 
@@ -96,11 +93,11 @@ def test_worker_rejects_unknown_operation_without_loading_models(tmp_path, opera
 
 def test_acoustic_pe_task_cannot_reach_generation():
     try:
-        runtime = importlib.import_module('speech_agent.engines.runtime')
+        runtime = importlib.import_module('speech_agent.models.auk.runtime')
     except ModuleNotFoundError:
         pytest.fail('runtime implementation is absent')
     for task in ['speed_edit', 'volume_edit', 'pitch_edit']:
-        with pytest.raises(ValueError, match='planning'):
+        with pytest.raises(ValueError, match='playing'):
             runtime.validate_edit_task(task)
     runtime.validate_edit_task('content_edit')
     runtime.validate_edit_task('emotion_edit')
@@ -110,7 +107,7 @@ def test_generated_audio_saved_as_new_float_asset(tmp_path):
     import numpy as np
     import soundfile as sf
     try:
-        runtime = importlib.import_module('speech_agent.engines.runtime')
+        runtime = importlib.import_module('speech_agent.models.auk.runtime')
     except ModuleNotFoundError:
         pytest.fail('runtime implementation is absent')
     first = runtime.save_wave(np.array([0., 1.5, -.2], dtype=np.float32), 24000, tmp_path, 'edited')
@@ -127,7 +124,7 @@ def test_offline_auk_diagnostic_uses_real_generation_and_marks_pe_untested(tmp_p
     from types import SimpleNamespace
     import numpy as np
     import soundfile as sf
-    from speech_agent.engines.runtime import AukRuntime
+    from speech_agent.models.auk.runtime import AukRuntime
 
     source = tmp_path / 'source.wav'
     sf.write(source, [.1, -.2], 24000, subtype='FLOAT')
@@ -178,20 +175,8 @@ class AukInfer:
     assert secret not in log.read_text()
 
 
-def test_smoke_refuses_existing_results_without_overwriting(tmp_path):
-    import subprocess
-    result = tmp_path / 'report-auk.json'
-    result.write_text('existing evidence')
-    script = Path(__file__).parents[1] / 'scripts/smoke_engines.py'
-    process = subprocess.run([sys.executable, str(script), '--audio', 'unused.wav',
-                              '--output-dir', str(tmp_path)], capture_output=True, text=True)
-    assert process.returncode == 2
-    assert '--output-dir must be empty' in process.stderr
-    assert result.read_text() == 'existing evidence'
-
-
 def test_judge_loading_does_not_import_unrelated_eval_metrics(tmp_path):
-    runtime = importlib.import_module('speech_agent.engines.runtime')
+    runtime = importlib.import_module('speech_agent.models.sam.judge')
     metrics = tmp_path / 'eval' / 'metrics'
     metrics.mkdir(parents=True)
     (metrics / '__init__.py').write_text("raise RuntimeError('unrelated metrics must not load')\n")
@@ -285,7 +270,7 @@ def test_worker_close_allows_large_model_resources_to_finish_reaping(tmp_path, m
     import io
     import signal
     import subprocess
-    module = importlib.import_module('speech_agent.engines.manager')
+    module = importlib.import_module('speech_agent.models.clients')
     signals = []
 
     class SlowReapingProcess:
@@ -319,7 +304,7 @@ def test_worker_close_allows_large_model_resources_to_finish_reaping(tmp_path, m
 def test_engine_traceback_redaction_keeps_debug_frames_and_hides_configured_keys():
     import traceback
     try:
-        errors = importlib.import_module('speech_agent.engines.errors')
+        errors = importlib.import_module('speech_agent.models.errors')
     except ModuleNotFoundError:
         pytest.fail('engine error sanitizer is absent')
     secret = 'private-test-token-012345'
@@ -339,7 +324,7 @@ def test_engine_traceback_redaction_keeps_debug_frames_and_hides_configured_keys
 
 
 def test_sam_overrides_do_not_require_local_fork(tmp_path):
-    from speech_agent.engines.sam_runtime import sam_overrides
+    from speech_agent.models.sam.runtime import sam_overrides
     (tmp_path/'config.json').write_text(json.dumps({'text_encoder':{'dim':768,'name':'t5-base'},'vision_encoder':{'dim':1024,'batch_size':300}}))
     result=sam_overrides(str(tmp_path),'/weights/t5')
     assert result['text_encoder']=={'dim':768,'name':'/weights/t5'}

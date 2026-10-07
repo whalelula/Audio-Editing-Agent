@@ -1,0 +1,1 @@
+Playing operates on AudioClip source references, positions, gain, source offsets, speed and pitch in one Playlist. Overlaps sum and gaps remain silent. Rendering applies these properties without normalization or limiting. Export completion does not certify perceptual quality.

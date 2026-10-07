@@ -7,7 +7,7 @@ import traceback
 
 
 def generate(request):
-    from speech_agent.engines.runtime import AukRuntime
+    from speech_agent.models.auk.runtime import AukRuntime
 
     runtime = AukRuntime(request['config'])
     result = runtime._generate(request['source_path'], request['instruction'],
@@ -22,7 +22,7 @@ def main():
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     sys.stdout = sys.stderr
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from speech_agent.engines.errors import redact_secrets
+    from speech_agent.models.errors import redact_secrets
 
     request = {}
     try:

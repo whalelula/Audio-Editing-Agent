@@ -1,0 +1,14 @@
+{
+  "sam-separation-tool": {
+    "description": "Extract a described sound from a whole audio asset: speech, singing, music, instruments or environmental sounds. Returns paired target_id (the described sound) and residual_id (the remainder) from one candidate; use residual to remove that sound. Their sum is not guaranteed to reconstruct the input. Automatic time hints and candidate ranking follow configuration; time hints identify a source, not a crop or an edit region. Scores evaluate target only, are not bounded to 0..1, and do not assess residual quality. No word editing, visual input or manual time hints. Creates new assets without changing playback.",
+    "parameter_descriptions": {
+      "/properties/description": "Sound to KEEP as a concise lowercase noun/verb phrase: speech, man speaking, singing, dog barking. Not an extraction/removal command or a desired clean/dry effect."
+    }
+  },
+  "ACEStep-separate-tool": {
+    "description": "Extract one of the listed musical stem types from an existing music asset (at most 600 seconds). Returns one new stereo asset, not a target/residual pair or automatic vocals/accompaniment split. No guarantee of zero leakage or exact source reconstruction. Use SAM when a residual is required. Prompt enhancement runs internally; does not change playback.",
+    "parameter_descriptions": {
+      "/properties/instruction": "Describe the requested extraction, consistent with track_name."
+    }
+  }
+}

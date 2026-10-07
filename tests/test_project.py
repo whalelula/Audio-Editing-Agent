@@ -1,11 +1,12 @@
 from pathlib import Path
 import dataclasses
+import json
 import numpy as np
 import pytest
 import soundfile as sf
 
-from speech_agent.project import Project, AudioClip, AudioSample
-from speech_agent.dsp import render_clip, render_project
+from speech_agent.audio import Project, AudioClip, AudioSample
+from speech_agent.audio.dsp import render_clip
 
 
 @pytest.fixture
@@ -18,12 +19,11 @@ def audio(tmp_path):
 
 @pytest.fixture
 def project(tmp_path, audio):
-    return Project.create(tmp_path / 'project', audio, 'Turn it up')
+    return Project.create(tmp_path / 'project', audio)
 
 
 def test_import_is_independent_and_original_immutable(project, audio):
     sample = project.sample(project.original_sample_id)
-    assert sample.domain == 'speech'
     assert Path(sample.file_path) != audio
     assert sample.duration == .1
     with pytest.raises((ValueError, dataclasses.FrozenInstanceError)):
@@ -62,12 +62,9 @@ def test_persistence_and_gain_does_not_rewrite_asset(project):
     assert path.read_bytes() == before
 
 
-def test_identity_render_exact_and_disabled_mixer_unity(project):
-    result = render_project(project)
+def test_identity_render_exact(project):
+    result = project.render()
     np.testing.assert_array_equal(result, project.clips()[0].source.data)
-    project.state['mixer']['master_gain'] = .01
-    project.state['mixer']['channel_gains'] = [0] * 6
-    np.testing.assert_array_equal(render_project(project), result)
 
 
 def test_overlap_and_more_than_six_clips(project):
@@ -75,38 +72,29 @@ def test_overlap_and_more_than_six_clips(project):
     project.update_clip(original.clip_id, position=.05)
     for _ in range(7):
         project.add_clip(original.source.sample_id)
-    output = render_project(project)
+    output = project.render()
     assert output.shape == (3600, 2)
     np.testing.assert_array_equal(output[:1200], .875)
     np.testing.assert_array_equal(output[1200:2400], 1.)
     np.testing.assert_array_equal(output[2400:], .125)
 
 
-def test_gain_and_envelope(project):
-    clip = project.clips()[0]
-    project.update_clip(clip.clip_id, gain=2, envelope=[[0,0],[.05,1]])
-    output = render_project(project)
-    assert output[0,0] == 0
-    assert output[600,0] == pytest.approx(.125)
-    assert output[-1,0] == .25
-
-
 def test_replace_removes_only_audible_original(project, tmp_path):
     original = project.clips()[0]
     path = tmp_path / 'target.wav'
     sf.write(path, np.full(2400, .075, np.float32), 24000, subtype='FLOAT')
-    target = project.import_asset(path, {'engine': 'sam', 'parent_sample_id': original.source.sample_id})
+    target = project.import_asset(path)
     sf.write(path, np.full(2400, .05, np.float32), 24000, subtype='FLOAT')
-    residual = project.import_asset(path, {'engine': 'sam', 'parent_sample_id': original.source.sample_id})
+    residual = project.import_asset(path)
     project.replace_clip(original.clip_id, [target.sample_id, residual.sample_id])
     assert len(project.clips()) == 2
     assert original.source.sample_id in project.state['assets']
-    np.testing.assert_allclose(render_project(project), .125, atol=1e-7)
+    np.testing.assert_allclose(project.render(), .125, atol=1e-7)
 
 
-def test_empty_arrangement_renders_original_length_silence(project):
+def test_empty_playlist_renders_initial_length_silence(project):
     project.remove_clip(project.clips()[0].clip_id)
-    output = render_project(project)
+    output = project.render()
     assert output.shape == (2400, 2)
     assert not output.any()
 
@@ -123,7 +111,7 @@ def test_export_float_preserves_peak_no_normalization(project):
 def test_source_replacement_recomputes_duration_and_retains_start(project, tmp_path):
     path=tmp_path/'new.wav'
     sf.write(path,np.ones(4800,np.float32)*.1,24000,subtype='FLOAT')
-    asset=project.import_asset(path,{'engine':'auk'})
+    asset=project.import_asset(path)
     clip=project.clips()[0]
     project.update_clip(clip.clip_id,position=.3,playback_rate=2)
     project.update_clip(clip.clip_id,source_id=asset.sample_id)
@@ -136,14 +124,14 @@ def tone_sample(tmp_path, seconds=2):
     x=.2*np.sin(2*np.pi*440*np.arange(round(seconds*sr))/sr)
     path=tmp_path/'tone.wav'
     sf.write(path,x,sr,subtype='FLOAT')
-    return Project.create(tmp_path/'tone-project',path,'test').clips()[0]
+    return Project.create(tmp_path/'tone-project',path).clips()[0]
 
 
 @pytest.mark.parametrize('rate,pitch,hz,frames',[(2,0,440,24000),(1,12,880,48000),(.5,0,440,96000),(1,-12,220,48000)])
 def test_independent_tempo_pitch_and_duration(tmp_path,rate,pitch,hz,frames):
     clip=dataclasses.replace(tone_sample(tmp_path),playback_rate=rate,pitch_semitones=pitch)
-    from speech_agent.config import load_config
-    out=render_clip(clip,24000,1,ffmpeg_path=load_config()['dsp']['ffmpeg_path'])[:,0]
+    installation = json.loads((Path(__file__).parents[1] / '.runtime/installation.json').read_text())
+    out=render_clip(clip,24000,1,ffmpeg_path=installation['tools']['ffmpeg_path'])[:,0]
     assert len(out)==frames
     center=out[len(out)//4:3*len(out)//4]
     peak=np.fft.rfftfreq(len(center),1/24000)[np.argmax(abs(np.fft.rfft(center)))]
@@ -153,24 +141,71 @@ def test_independent_tempo_pitch_and_duration(tmp_path,rate,pitch,hz,frames):
 
 
 def test_render_rejects_unbounded_timeline_before_allocating_audio(project,monkeypatch):
-    import speech_agent.dsp as dsp
     project.state['render_limits']={'max_duration_seconds':1,'max_samples':240000}
     project.update_clip(project.clips()[0].clip_id,position=1e12)
     def forbidden(*args,**kwargs): raise AssertionError('audio was loaded before timeline validation')
-    monkeypatch.setattr(project,'clips',forbidden)
+    monkeypatch.setattr(project,'sample',forbidden)
     with pytest.raises(ValueError,match='render limit'):
-        dsp.render_project(project)
+        project.render()
 
 
 def test_render_limit_bounds_sample_memory(project):
     project.state['render_limits']={'max_duration_seconds':10,'max_samples':1000}
     with pytest.raises(ValueError,match='render limit'):
-        render_project(project)
+        project.render()
+
+
+@pytest.mark.parametrize('seconds,sample_rate,allowed', [
+    (600, 48000, True), (601, 48000, False), (600, 96000, False),
+])
+def test_default_input_limits_allow_ten_minute_48k_stereo_only_within_bounds(
+        tmp_path, monkeypatch, seconds, sample_rate, allowed):
+    from types import SimpleNamespace
+    import speech_agent.audio.project as project_module
+
+    class AudioReadReached(Exception):
+        pass
+
+    # Model a long audio header; never allocate or decode a ten-minute waveform.
+    monkeypatch.setattr(project_module.sf, 'info', lambda path: SimpleNamespace(
+        duration=seconds, frames=seconds * sample_rate, channels=2))
+    def read_audio(*args, **kwargs):
+        raise AudioReadReached()
+    monkeypatch.setattr(project_module.sf, 'read', read_audio)
+    expected = AudioReadReached if allowed else ValueError
+    with pytest.raises(expected):
+        Project.create(tmp_path / 'project', tmp_path / 'ten-minute.wav')
+
+
+@pytest.mark.parametrize('use_fallback', [False, True])
+@pytest.mark.parametrize('seconds,sample_rate,allowed', [
+    (600, 48000, True), (601, 48000, False), (600, 96000, False),
+])
+def test_default_render_limits_allow_ten_minute_48k_stereo_only_within_bounds(
+        tmp_path, monkeypatch, use_fallback, seconds, sample_rate, allowed):
+    import speech_agent.audio.dsp as dsp
+
+    class AllocationReached(Exception):
+        pass
+
+    project = Project.create(tmp_path / 'project', None)
+    project.state['playlist'].update(sample_rate=sample_rate, channels=2, empty_duration=seconds)
+    if use_fallback:
+        project.state.pop('render_limits')
+    allocations = []
+    def allocate(shape, **kwargs):
+        allocations.append(shape)
+        raise AllocationReached()
+    monkeypatch.setattr(dsp.np, 'zeros', allocate)
+    expected = AllocationReached if allowed else ValueError
+    with pytest.raises(expected):
+        project.render()
+    assert allocations == ([(28_800_000, 2)] if allowed else [])
 
 
 def test_dsp_uses_explicit_executable(tmp_path):
-    from speech_agent.dsp import render_clip
-    from speech_agent.project import AudioSample,AudioClip
+    from speech_agent.audio.dsp import render_clip
+    from speech_agent.audio import AudioSample,AudioClip
     import numpy as np
     import pytest
     clip=AudioClip(AudioSample(np.ones((2400,1),dtype=np.float32),24000),playback_rate=1.1)
@@ -180,7 +215,7 @@ def test_dsp_uses_explicit_executable(tmp_path):
 
 
 def test_dsp_never_falls_back_to_system_ffmpeg(tmp_path, monkeypatch):
-    import speech_agent.dsp as dsp
+    import speech_agent.audio.dsp as dsp
     clip=dataclasses.replace(tone_sample(tmp_path),playback_rate=2)
     def forbidden(*args, **kwargs):
         pytest.fail('An unconfigured DSP must not launch any executable')

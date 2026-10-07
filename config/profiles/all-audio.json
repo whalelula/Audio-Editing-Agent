@@ -1,0 +1,73 @@
+{
+  "model_services": {
+    "enabled": [
+      "sam",
+      "auk",
+      "stable_audio",
+      "ace_step"
+    ]
+  },
+  "skills": {
+    "core": "audio",
+    "directories": [
+      "../../skills/audio"
+    ]
+  },
+  "dsh": {
+    "subagents": {
+      "enabled": true,
+      "max_parallel": 2
+    }
+  },
+  "plugins": {
+    "separation": {
+      "enabled": true,
+      "tools": [
+        "sam-separation-tool",
+        "ACEStep-separate-tool"
+      ]
+    },
+    "editing": {
+      "enabled": true,
+      "tools": [
+        "AuK-edit-tool",
+        "StableAudio-edit-tool",
+        "ACEStep-edit-tool"
+      ]
+    },
+    "generation": {
+      "enabled": true,
+      "tools": [
+        "AuK-generate-tool",
+        "StableAudio-generate-tool",
+        "ACEStep-generate-tool"
+      ]
+    },
+    "playing": {
+      "enabled": true,
+      "tools": [
+        "playing_inspect",
+        "playing_add",
+        "playing_update",
+        "playing_remove",
+        "playing_replace",
+        "mixing_render"
+      ]
+    },
+    "omni-lens": {
+      "enabled": true,
+      "tools": [
+        "omni_listen",
+        "omni_transcribe",
+        "omni_review"
+      ]
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ]
+    }
+  }
+}
