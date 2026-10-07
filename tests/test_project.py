@@ -215,10 +215,10 @@ def test_dsp_uses_explicit_executable(tmp_path):
 
 
 def test_dsp_never_falls_back_to_system_ffmpeg(tmp_path, monkeypatch):
-    import speech_agent.audio.dsp as dsp
+    import speech_agent.audio.process as processes
     clip=dataclasses.replace(tone_sample(tmp_path),playback_rate=2)
     def forbidden(*args, **kwargs):
         pytest.fail('An unconfigured DSP must not launch any executable')
-    monkeypatch.setattr(dsp.subprocess,'run',forbidden)
+    monkeypatch.setattr(processes.subprocess,'Popen',forbidden)
     with pytest.raises(ValueError,match='FFmpeg'):
         render_clip(clip,24000,1)

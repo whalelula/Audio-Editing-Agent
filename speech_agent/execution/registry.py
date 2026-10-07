@@ -15,7 +15,7 @@ class ToolSpec:
         return {'name': self.name, 'plugin': self.domain, 'input_schema': self.schema}
 
 
-PLUGIN_NAMES = ('separation', 'editing', 'generation', 'playing', 'omni-lens', 'workflow')
+PLUGIN_NAMES = ('separation', 'editing', 'generation', 'dsp', 'playing', 'omni-lens', 'workflow')
 
 _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'model': None,
   'plugin': 'playing',
@@ -25,11 +25,11 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
   'input_schema': {'type': 'object',
                    'properties': {'sample_id': {'type': 'string', 'minLength': 1},
                                   'properties': {'type': 'object',
-                                                 'properties': {'source_id': {'type': 'string',
-                                                                              'minLength': 1},
-                                                                'position': {'type': 'number', 'minimum': 0},
+                                                 'properties': {'position': {'type': 'number', 'minimum': 0},
                                                                 'source_offset': {'type': 'number',
                                                                                   'minimum': 0},
+                                                                'source_end': {'type': ['number', 'null'],
+                                                                               'exclusiveMinimum': 0},
                                                                 'gain': {'type': 'number', 'minimum': 0},
                                                                 'playback_rate': {'type': 'number',
                                                                                   'minimum': 0.01,
@@ -51,6 +51,8 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
                                                                 'position': {'type': 'number', 'minimum': 0},
                                                                 'source_offset': {'type': 'number',
                                                                                   'minimum': 0},
+                                                                'source_end': {'type': ['number', 'null'],
+                                                                               'exclusiveMinimum': 0},
                                                                 'gain': {'type': 'number', 'minimum': 0},
                                                                 'playback_rate': {'type': 'number',
                                                                                   'minimum': 0.01,
@@ -77,6 +79,16 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
                                                  'minItems': 1}},
                    'required': ['clip_id', 'source_ids'],
                    'additionalProperties': False}},
+ {'name': 'dsp_apply', 'handler': '_dsp_apply', 'model': None,
+  'plugin': 'dsp',
+  'input_schema': {'type': 'object',
+                   'properties': {'sample_id': {'type': 'string', 'minLength': 1},
+                                  'source_offset': {'type': 'number', 'minimum': 0},
+                                  'source_end': {'type': ['number', 'null'], 'exclusiveMinimum': 0},
+                                  'gain': {'type': 'number', 'minimum': 0},
+                                  'playback_rate': {'type': 'number', 'minimum': .01, 'maximum': 100},
+                                  'pitch_semitones': {'type': 'number', 'minimum': -48, 'maximum': 48}},
+                   'required': ['sample_id'], 'additionalProperties': False}},
  {'name': 'sam-separation-tool', 'handler': '_sam_separation', 'model': 'sam',
   'plugin': 'separation',
   'input_schema': {'type': 'object',

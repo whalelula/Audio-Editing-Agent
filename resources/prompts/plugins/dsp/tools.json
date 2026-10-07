@@ -1,0 +1,13 @@
+{
+  "dsp_apply": {
+    "description": "Create a new AudioSample by trimming a source range and applying gain, independent speed and pitch together. The source and Playlist stay unchanged. Returns sample_id, duration, sample_rate, channels, peak and over_full_scale. Output is float WAV without normalization. Use Playing instead when only playback needs to change.",
+    "parameter_descriptions": {
+      "/properties/sample_id": "Existing AudioSample ID. Clip properties are not read or applied.",
+      "/properties/source_offset": "Start in original-source seconds, default 0. Must be before source_end.",
+      "/properties/source_end": "Exclusive end in original-source seconds. Omitted or null means the source's end; cannot exceed its duration.",
+      "/properties/gain": "Linear amplitude multiplier, default 1; zero silences. Peaks above 1 are preserved and reported.",
+      "/properties/playback_rate": "Speed multiplier from 0.01 to 100, default 1. A value of 2 halves duration without changing pitch.",
+      "/properties/pitch_semitones": "Independent pitch shift from -48 to 48 semitones, default 0; does not change duration."
+    }
+  }
+}

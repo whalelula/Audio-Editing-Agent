@@ -107,7 +107,7 @@ def test_http_auth_catalog_and_schema(service):
     headers={'Authorization':'Bearer secret'}
     response=client.get('/tools',headers=headers)
     assert response.status_code==200
-    assert {t['plugin'] for t in response.json()}=={'separation','playing','editing','generation','omni-lens','workflow'}
+    assert {t['plugin'] for t in response.json()}=={'separation','playing','editing','generation','dsp','omni-lens','workflow'}
     response=client.post('/tools/playing_inspect',headers=headers,json={'arguments':{}})
     assert response.status_code==200
     response=client.post('/tools/sam-separation-tool',headers=headers,json={'arguments':{'sample_id':'no','description':'hi','file_path':'/etc/passwd'}})

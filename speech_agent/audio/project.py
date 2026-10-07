@@ -153,7 +153,7 @@ class Project:
             self.save('clip_replaced', {'old_clip_id': clip_id, 'source_ids': source_ids})
             return replacements
 
-    def render(self) -> np.ndarray:
+    def render(self, *, dsp_process=None) -> np.ndarray:
         from .dsp import render_clips, validate_output
         with self.lock:
             playlist = self.playlist
@@ -163,11 +163,14 @@ class Project:
             validate_output(playlist.sample_rate, playlist.channels, length, limits)
             clips = (self.clip(clip_id) for clip_id in playlist.clips)
             return render_clips(clips, playlist.sample_rate, playlist.channels,
-                                frame_count=length, limits=limits, ffmpeg_path=self.ffmpeg_path)
+                                frame_count=length, limits=limits, ffmpeg_path=self.ffmpeg_path,
+                                dsp_process=dsp_process)
 
-    def export(self) -> dict:
+    def export(self, *, dsp_process=None) -> dict:
         with self.lock:
-            audio = self.render()
+            audio = self.render(dsp_process=dsp_process)
+            if dsp_process is not None:
+                dsp_process.check_cancelled()
             render_id = new_id('render')
             path = self.root / 'renders' / f'{render_id}.wav'
             sf.write(path, audio, self.playlist.sample_rate, subtype='FLOAT')

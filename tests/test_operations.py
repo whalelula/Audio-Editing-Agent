@@ -23,7 +23,7 @@ def records(project):
 def test_audio_objects_and_saved_state_have_only_audio_and_playback_fields(service):
     assert {f.name for f in dataclasses.fields(AudioSample)} == {'data', 'sample_rate', 'file_path', 'sample_id'}
     assert {f.name for f in dataclasses.fields(AudioClip)} == {
-        'source', 'clip_id', 'position', 'source_offset', 'gain', 'playback_rate', 'pitch_semitones'}
+        'source', 'clip_id', 'position', 'source_offset', 'source_end', 'gain', 'playback_rate', 'pitch_semitones'}
     reopened = Project(service.project.root)
     assert reopened.state['version'] == 5
     assert set(reopened.state['assets'][reopened.original_sample_id]) == {

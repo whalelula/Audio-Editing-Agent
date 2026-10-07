@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import math
 import time
+import tempfile
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, ValidationError
@@ -24,6 +25,8 @@ class ToolExecutor:
     def __init__(self, project: Project, config: dict, engines=None, perception=None, *, context: TurnContext):
         from speech_agent.execution.operations import OperationLog
         self.operations = OperationLog(project.root, lock=project.lock)
+        from speech_agent.audio.process import DSPProcess
+        self.dsp_process = DSPProcess()
         self.context=context
         self.project=project
         self.config=config
@@ -55,7 +58,7 @@ class ToolExecutor:
 
     def _release_clients(self, operation):
         errors = []
-        for client in (self.engines, self.perception):
+        for client in (self.dsp_process, self.engines, self.perception):
             try:
                 getattr(client, operation)()
             except Exception as exc:
@@ -76,6 +79,7 @@ class ToolExecutor:
         except ValidationError as exc:
             raise ValueError(f'Invalid {name} arguments: {exc.message}') from None
         with self.project.lock:
+            self.dsp_process.check_cancelled()
             run=self.context.state
             if run.get('stopped') and name not in {'playing_inspect'}:
                 raise ValueError('Workflow is stopped; no further operations are allowed')
@@ -128,6 +132,34 @@ class ToolExecutor:
     def _playing_replace(self,clip_id,source_ids):
         clips=self.project.replace_clip(clip_id,source_ids)
         return {'clips':[self.project._clip_record(c)|{'duration':c.duration} for c in clips]}
+
+    def _dsp_apply(self, sample_id, source_offset=0, source_end=None, gain=1,
+                   playback_rate=1, pitch_semitones=0):
+        import numpy as np
+        import soundfile as sf
+        from speech_agent.audio.dsp import process_sample, validate_output
+        from speech_agent.audio.types import playback_duration
+
+        record = self.project.state['assets'][sample_id]
+        sr, channels = record['sample_rate'], record['channels']
+        duration = playback_duration(record['frames'] / sr, source_offset, source_end, playback_rate)
+        limits = self.project.state.get('render_limits', {})
+        validate_output(sr, channels, round(duration * sr), limits)
+        source = self.project.sample(sample_id)
+        parameters = dict(source_offset=source_offset, source_end=source_end, gain=gain,
+                          playback_rate=playback_rate, pitch_semitones=pitch_semitones)
+        audio = process_sample(source, **parameters, limits=limits,
+                               ffmpeg_path=self.project.ffmpeg_path, dsp_process=self.dsp_process)
+        with tempfile.TemporaryDirectory(prefix='dsp_', dir=self.project.root / 'work') as directory:
+            path = Path(directory) / 'processed.wav'
+            sf.write(path, audio, sr, subtype='FLOAT')
+            self.dsp_process.check_cancelled()
+            output = self.project.import_asset(path)
+        self.operations.record('dsp_apply', 'dsp', {'sample': output.sample_id},
+                               input_sample_id=sample_id, parameters=parameters, turn_id=self.context.id)
+        peak = float(np.max(np.abs(audio)))
+        return dict(sample_id=output.sample_id, duration=output.duration, sample_rate=sr,
+                    channels=channels, peak=peak, over_full_scale=peak > 1)
 
     def _engine_start(self,engine,sample_id=None):
         sample=self.project.sample(sample_id) if sample_id else None
@@ -272,7 +304,7 @@ class ToolExecutor:
         for previous in reversed(self.context.state['renders']):
             if previous['playlist']==self.project.state['playlist']:
                 return previous
-        record = self.project.export()
+        record = self.project.export(dsp_process=self.dsp_process)
         self.context.record_render(record)
         return record
 
