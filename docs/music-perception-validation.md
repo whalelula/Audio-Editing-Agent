@@ -87,4 +87,4 @@ Task4 native build/typecheck 与 wire schema 检查已通过；Task5 native buil
 
 ## 暂停服务的恢复
 
-按用户后续授权，恢复目标为 AuK GPU7、Stable Audio 3 GPU6，ACE-Step 保持暂停。AuK 实际重启因另一用户约 8.3 GiB 占用而加载 OOM，未宣称健康；需要释放所需显存或用户允许保持暂停。失败自有进程已回收，没有终止外部工作。Stable Audio 已从 `all_modality` 在 GPU6 恢复，25.939 秒后 phase=ready、loaded=true、configuration_matches=true，证据 `.runtime/all-modality-restored-services.json`。本段不把原已删除服务目录的退出误写成旧服务恢复。
+AuK 在 GPU7 实际重启因另一用户约 8.3 GiB 占用而加载 OOM；用户随后明确答复“允许 AuK 暂时停止”，因此当前按授权保持停止，不宣称恢复健康。ACE-Step 继续按授权暂停。失败自有进程已回收，没有终止外部工作。Stable Audio 已从 `all_modality` 在 GPU6 恢复，25.939 秒后 phase=ready、loaded=true、configuration_matches=true，证据 `.runtime/all-modality-restored-services.json`。本段不把原已删除服务目录的退出误写成旧服务恢复。
