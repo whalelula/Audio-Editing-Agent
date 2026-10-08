@@ -99,6 +99,8 @@ class JsonlWorker:
                 self.close()
                 raise EngineError(f'Invalid engine protocol; log: {self.log_path}') from exc
             if not response.get('ok'):
+                if response.get('fatal'):
+                    self.close()
                 raise EngineError(str(response.get('error', 'Engine operation failed')))
             with self._process_lock:
                 if self.process is not process:
@@ -112,17 +114,29 @@ class JsonlWorker:
             self.process = None
             if process is not None:
                 self._cancel_epoch += 1
-                if process.poll() is None:
+                # The owned leader may have exited while descendants still live.
+                # Only signal this exact worker's group, never the caller's group.
+                if process.pid != os.getpgrp():
+                    group_killed = False
                     try:
                         os.killpg(process.pid, signal.SIGTERM)
                         process.wait(timeout=1)
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid, signal.SIGKILL)
+                        group_killed = True
                         # Large model allocations can take seconds to release even
                         # after SIGKILL. Reaping is separate from the 1s grace period.
                         process.wait(timeout=30)
                     except ProcessLookupError:
                         process.wait(timeout=30)
+                    finally:
+                        # An exited leader does not prove its scheduler children
+                        # exited. Finish termination of this owned group as well.
+                        if not group_killed:
+                            try:
+                                os.killpg(process.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
                 # Killed child closes stdout, wakes the reader and the waiting request.
                 # Identity is cleared before waiting so an already queued result cannot
                 # report a cancelled operation as successful.
@@ -242,6 +256,17 @@ class EngineManager:
         output.mkdir(parents=True, exist_ok=True)
         return self._worker('muscriptor').request(dict(op='transcribe',
             source_path=str(source), output_dir=str(output), instruments=instruments))
+
+    def music_analyze(self, source_path: str, question: str, output_dir: str,
+                      reference_path: str | None = None) -> dict:
+        from speech_agent.models.moss_music.contracts import audio_inputs, validate_question
+        question = validate_question(question)
+        inputs = audio_inputs(source_path, reference_path, check_samples=True)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        return self._worker('moss_music').request(dict(op='analyze',
+            source_path=inputs[0]['path'], question=question, output_dir=str(output),
+            reference_path=inputs[1]['path'] if len(inputs)==2 else None))
 
     def cancel(self):
         # Terminal task cancellation also prevents a delayed transcription request

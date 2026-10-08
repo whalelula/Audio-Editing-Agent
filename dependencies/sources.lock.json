@@ -29,6 +29,14 @@
     "muscriptor": {
       "repository": "https://github.com/muscriptor/muscriptor.git",
       "commit": "7f213afecf23bd6a1b8672aa223690ee9807cefb"
+    },
+    "moss_music": {
+      "repository": "https://github.com/OpenMOSS/sglang.git",
+      "commit": "c28a945853c7fee357f55d976b8abce51874bd94"
+    },
+    "moss_music_reference": {
+      "repository": "https://github.com/OpenMOSS/MOSS-Music.git",
+      "commit": "ad107c7ddaa06de168a0dfbc18d3e1e6a40c0e5e"
     }
   },
   "node": {
@@ -46,7 +54,8 @@
     "sam": "3.11.16",
     "stable_audio": "3.11.16",
     "ace_step": "3.11.16",
-    "muscriptor": "3.10.21"
+    "muscriptor": "3.10.21",
+    "moss_music": "3.12.15"
   },
   "weights": {
     "ace_step": {
@@ -67,6 +76,10 @@
       "repository": "MuScriptor/muscriptor-large",
       "revision": null,
       "provenance": "local_checkpoint_download_revision_unknown"
+    },
+    "moss_music": {
+      "repository": "OpenMOSS-Team/MOSS-Music-8B-Instruct",
+      "revision": "fce7f8304e96cc2d3398b8106456cbb2ecec3139"
     }
   },
   "dsh_build": {

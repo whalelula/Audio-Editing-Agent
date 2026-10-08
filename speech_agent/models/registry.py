@@ -15,6 +15,7 @@ class InstallationSpec:
     module: str
     imports: tuple[str, ...] = ()
     devices: tuple[str, ...] = ('device',)
+    source_paths: tuple[str, ...] = ('src', '.')
 
 
 @dataclass(frozen=True)
@@ -302,5 +303,25 @@ register_model(ModelSpec(
     assets='speech_agent.models.muscriptor.checks:asset_checks',
     provenance='speech_agent.models.muscriptor.checks:weight_provenance',
     validation=ValidationSpec('speech_agent.models.muscriptor.validation:validate', requires_audio=True),
+    enabled_by_default=False,
+))
+
+register_model(ModelSpec(
+    name='moss_music', runtime='speech_agent.models.moss_music.runtime:MossMusicRuntime',
+    operation='analyze', port=18007, arguments=frozenset({'question','reference_path'}),
+    field_types={'checkpoint':'nullable_text','device':'text','offline':'bool',
+        'python':'nullable_text','service_url':'text','timeout':'number','worker_log':'nullable_text',
+        'internal_port':'int','startup_timeout':'number'},
+    defaults={'service_url':'http://127.0.0.1:18007','device':'cuda:0','timeout':1800,
+              'startup_timeout':300,'internal_port':28007,'offline':True},
+    installation=InstallationSpec(source='moss_music',python='moss_music',
+        packages='dependencies/environments/moss_music.lock',
+        conda='dependencies/environments/moss_music.conda.lock',module='sglang',
+        imports=(),devices=('device',),source_paths=('python',)),
+    validate='speech_agent.models.moss_music.checks:validate_config',
+    assets='speech_agent.models.moss_music.checks:asset_checks',
+    provenance='speech_agent.models.moss_music.checks:weight_provenance',
+    validation=ValidationSpec('speech_agent.models.moss_music.validation:validate',requires_audio=True),
+    installed_defaults={'checkpoint':'moss_music/checkpoints'},
     enabled_by_default=False,
 ))

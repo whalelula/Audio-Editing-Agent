@@ -9,7 +9,7 @@ if not __package__:
     # Script startup puts models/ first. Replace it, rather than retaining a
     # directory whose auk/ package can shadow the installed upstream auk package.
     sys.path[0] = str(Path(__file__).resolve().parents[2])
-from speech_agent.models.errors import redact_secrets
+from speech_agent.models.errors import FatalEngineError, redact_secrets
 from speech_agent.models.registry import get_model, implementation
 
 
@@ -48,6 +48,8 @@ def main():
             sys.stderr.flush()
             message = redact_secrets(f'{type(exc).__name__}: {exc}', request)
             response = {'id': request.get('id'), 'ok': False, 'error': message}
+            if isinstance(exc, FatalEngineError):
+                response['fatal'] = True
         protocol.write(json.dumps(response, ensure_ascii=False, allow_nan=False) + '\n')
         protocol.flush()
 

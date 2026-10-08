@@ -11,13 +11,14 @@ from urllib.parse import urlsplit
 from speech_agent.models.clients import JsonlWorker
 from speech_agent.models.host import ModelHost
 from speech_agent.models.service_http import make_server
+from speech_agent.models.registry import get_model
 
 
 def create_worker(config, engine, log_path):
     cfg = config[engine]
     repo = Path(cfg['repo']).resolve()
     env = os.environ.copy()
-    env['PYTHONPATH'] = os.pathsep.join([str(repo/'src'), str(repo), env.get('PYTHONPATH', '')])
+    env['PYTHONPATH'] = os.pathsep.join([*(str(repo/path) for path in get_model(engine).installation.source_paths), env.get('PYTHONPATH', '')])
     env['HF_HUB_OFFLINE'] = '1' if cfg.get('offline', True) else '0'
     env['TRANSFORMERS_OFFLINE'] = env['HF_HUB_OFFLINE']
     if cfg.get('hf_cache'):

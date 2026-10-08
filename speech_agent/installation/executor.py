@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 from .records import write_record
-from .checks import output, run, sources_lock, platform_check, check_checkout, check_conda, check_packages, check_ace_snapshot
+from .checks import output, run, sources_lock, platform_check, check_checkout, check_conda, check_packages, check_ace_snapshot, check_pip_consistency
 
 V1=Path(__file__).resolve().parents[2]
 INDEX='https://pypi.tuna.tsinghua.edu.cn/simple'
@@ -155,10 +155,20 @@ def ensure_environment(conda,prefix,python_version,requirements,*,external=False
         check_packages(python,requirements)
     if not external and Path(requirements).stem=='sam':
         run([python,V1/'scripts/fix_decord_metadata.py'])
-    run([python,'-m','pip','check'])
+    check_pip_consistency(python, allow_moss_cudnn=name=='moss_music')
     check_conda(prefix,conda_lock)
     if not external and pending.exists():pending.unlink()
     return str(python)
+
+
+def moss_installation_record(config, installed, lock):
+    """Record local serving inputs and the exact audited official override."""
+    checkpoint = config.get('checkpoint') or str(Path(installed['repo']).parents[1]/'moss_music/checkpoints')
+    return {**installed, 'checkpoint':str(Path(checkpoint).expanduser().resolve()),
+        'weights':lock['weights']['moss_music'],
+        'source_commit':lock['sources']['moss_music']['commit'],
+        'source_paths':['python'], 'reference_source':lock['sources']['moss_music_reference'],
+        'dependency_exceptions':check_pip_consistency(installed['python'],allow_moss_cudnn=True)}
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
@@ -203,6 +213,8 @@ def main(argv=None):
             prefix=Path(explicit).parent.parent if explicit else env_root/f'speech-editing-agent-{name}'
             engine_python=ensure_environment(conda,prefix,lock['python'][specs[name].python],V1/specs[name].packages,external=bool(explicit),conda_lock=V1/specs[name].conda)
             engines[name]={**engines.get(name,{}),'python':engine_python,'repo':str(sources[name]),'mode':'reused' if explicit else 'managed'}
+            if name == 'moss_music':
+                engines[name] = moss_installation_record(cfg.get(name, {}), engines[name], lock)
         if args.ace_base_dir:
             weights=lock['weights']['ace_step']
             check_ace_snapshot(args.ace_base_dir,weights['base'],('config.json','model.safetensors','silence_latent.pt'))
