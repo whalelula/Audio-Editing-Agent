@@ -23,7 +23,9 @@ def backend():
 
 
 @pytest.fixture
-def local_moss(tmp_path):
+def local_moss(tmp_path, monkeypatch):
+    # No-GPU stand-in: default tests must not depend on the runner's mask.
+    monkeypatch.delenv('CUDA_VISIBLE_DEVICES', raising=False)
     repo = tmp_path/'source'
     package = repo/'python/sglang'
     package.mkdir(parents=True)
@@ -69,6 +71,47 @@ HTTPServer(('127.0.0.1',a.port),H).serve_forever()
     cfg=dict(repo=str(repo),python=sys.executable,checkpoint=str(weights),device='cuda:0',
              internal_port=port,timeout=5,startup_timeout=3,offline=True)
     return cfg,a,b,tmp_path/'out'
+
+
+@pytest.mark.parametrize('visible,device,expected', [
+    (None, 'cuda:7', '7'), ('6,7', 'cuda:1', '7'), ('7,6', 'cuda:0', '7'),
+    ('GPU-aaaa,GPU-bbbb', 'cuda:1', 'GPU-bbbb'),
+    ('MIG-GPU-aaaa/1/0', 'cuda:0', 'MIG-GPU-aaaa/1/0'),
+    ('MIG-aaaa,MIG-bbbb', 'cuda:1', 'MIG-bbbb'),
+])
+def test_launch_narrows_inherited_cuda_mapping_without_touching_parent(local_moss, monkeypatch, visible, device, expected):
+    cfg, _, _, _ = local_moss
+    if visible is not None:
+        monkeypatch.setenv('CUDA_VISIBLE_DEVICES', visible)
+    runtime = backend().MossMusicRuntime({**cfg, 'device': device})
+    try:
+        runtime.preload()
+        launch = json.loads((Path(cfg['checkpoint'])/'launch.json').read_text())
+        assert launch['env']['CUDA_VISIBLE_DEVICES'] == expected
+        assert os.environ.get('CUDA_VISIBLE_DEVICES') == visible
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize('visible,device', [
+    ('', 'cuda:0'), ('-1', 'cuda:0'), ('NoDevFiles', 'cuda:0'),
+    ('6,7', 'cuda:2'), ('6,,7', 'cuda:0'), ('6,-1,7', 'cuda:0'),
+    ('6,6', 'cuda:0'), ('06,6', 'cuda:0'), ('GPU-aaaa,GPU-aaaa', 'cuda:0'),
+    ('GPU-aaaa,GPU-aaaa-bbbb', 'cuda:0'), ('GPU-aaaa,6', 'cuda:0'),
+    ('GPU-aaaa,GPU-AAAA', 'cuda:0'),
+])
+def test_invalid_cuda_mask_rejected_before_actual_child_launch(local_moss, monkeypatch, visible, device):
+    cfg, _, _, _ = local_moss
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', visible)
+    runtime = backend().MossMusicRuntime({**cfg, 'device': device})
+    try:
+        with pytest.raises(ValueError, match='CUDA_VISIBLE_DEVICES'):
+            runtime.preload()
+        assert runtime.process is None
+        assert not (Path(cfg['checkpoint'])/'launch.json').exists()
+        assert os.environ['CUDA_VISIBLE_DEVICES'] == visible
+    finally:
+        runtime.close()
 
 
 def test_registry_source_imports_and_client_strict_independent_limits(local_moss):

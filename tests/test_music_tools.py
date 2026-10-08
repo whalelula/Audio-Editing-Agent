@@ -117,6 +117,119 @@ def test_dsp_range_candidate_source_times_and_budget(music):
     assert music.context.state['engine_attempts']=={}
     assert music.call('workflow_finish',{'evidence_ids':[envelope['observation_id']]})['output_path'] is None
 
+
+def test_compact_dsp_findings_survive_context_finish_and_reopen(music, tmp_path):
+    rate = 8000
+    time = np.arange(rate)/rate
+    signal = np.zeros(rate)
+    first = (time >= .1) & (time < .4)
+    second = time >= .5
+    signal[first] = np.sin(2*np.pi*440*time[first])*np.exp(-40*(time[first]-.1))
+    signal[second] = .5*np.sin(2*np.pi*440*time[second])
+    path = tmp_path/'ring-and-sustain.wav'
+    sf.write(path, signal, rate, subtype='FLOAT')
+    asset = music.project.import_asset(path)
+    transient = music.call('dsp_transients', {'sample_id': asset.sample_id})
+    envelope = music.call('dsp_envelope', {'sample_id': asset.sample_id, 'candidate_times': [.1, .5]})
+    assert transient['energy_candidates_total'] > 0 and transient['spectral_candidates_total'] > 0
+    assert envelope['peaks_total'] > 0
+    assert envelope['candidate_measurements'][0]['decay_censored'] is False
+    assert envelope['candidate_measurements'][1]['decay_censored'] is True
+    evidence_ids = [transient['observation_id'], envelope['observation_id']]
+    report = music.call('workflow_finish', {'summary': 'Measured onset candidates and censored sustained decay', 'evidence_ids': evidence_ids})
+    reopened = TurnContext.load(music.context.directory)
+    facts = json.loads(task_facts(Project(music.project.root), reopened))
+    for compact in (report['evidence'], facts['available_observations']):
+        by_id = {record['observation_id']: record for record in compact}
+        a, b = by_id[evidence_ids[0]], by_id[evidence_ids[1]]
+        assert a['energy_candidates_total'] == transient['energy_candidates_total']
+        assert a['spectral_candidates_total'] == transient['spectral_candidates_total']
+        assert a['lists_truncated'] is False
+        assert b['candidate_measurements_total'] == 2 and b['peaks_total'] == envelope['peaks_total']
+        assert b['candidate_measurements'] == envelope['candidate_measurements']
+        assert b['candidate_measurements_truncated'] is False
+        assert b['curve_step_seconds'] == .005
+        assert 'rms_curve' not in b and 'peaks' not in b
+
+
+def test_compact_envelope_discloses_bounded_measurement_sample(music):
+    envelope = music.call('dsp_envelope', {'sample_id': music.project.original_sample_id,
+                         'end_seconds': 1, 'candidate_times': [i*.05 for i in range(12)]})
+    compact = music.call('workflow_finish', {'evidence_ids': [envelope['observation_id']]})['evidence'][0]
+    assert compact['candidate_measurements_total'] == 12
+    assert len(compact['candidate_measurements']) == 8
+    assert compact['candidate_measurements_truncated'] is True
+    assert compact['lists_truncated'] is False
+    assert all(row['decay_censored'] and row['censor_reason'] == 'no_positive_peak'
+               for row in compact['candidate_measurements'])
+
+
+def test_recent_observations_follow_persisted_chronology_after_reopen(music):
+    # Creation order, IDs, timestamps and last save times deliberately disagree.
+    order = list(range(0, 35, 2)) + list(range(1, 35, 2))
+    for i in order:
+        context = TurnContext.create(music.project.root, 'Historical', turn_id=f'turn_{34-i:02d}')
+        context.update(created_at=100+i, started_at=1000-i)
+        for suffix in ('a', 'b'):
+            context.record_observation({'observation_id': f'obs_{i}_{suffix}', 'kind': 'listening', 'answer': str(i)})
+    older = TurnContext.load(music.project.root/'turns'/'turn_34')
+    older.update(instruction='Later save must not reorder this old turn')
+    current = TurnContext.create(music.project.root, 'Current', turn_id='turn_current')
+    current.update(created_at=0)
+    current.record_observation({'observation_id': 'obs_current', 'kind': 'listening', 'answer': 'Current'})
+    reopened = TurnContext.load(current.directory)
+    facts = json.loads(task_facts(music.project, reopened))['available_observations']
+    expected = ['obs_20_b'] + [f'obs_{i}_{suffix}' for i in range(21, 35) for suffix in ('a', 'b')] + ['obs_current']
+    assert [record['observation_id'] for record in facts] == expected
+
+
+def test_active_duplicate_observation_is_authoritative_and_newest(music):
+    prior = TurnContext.create(music.project.root, 'Prior', turn_id='turn_z')
+    prior.update(created_at=10)
+    prior.record_observation({'observation_id': 'shared', 'kind': 'listening', 'answer': 'Old'})
+    prior.record_observation({'observation_id': 'prior-second', 'kind': 'listening', 'answer': 'Second'})
+    current = TurnContext.create(music.project.root, 'Current', turn_id='turn_a')
+    current.record_observation({'observation_id': 'current-first', 'kind': 'listening', 'answer': 'First'})
+    current.record_observation({'observation_id': 'shared', 'kind': 'listening', 'answer': 'Saved current'})
+    current = TurnContext.load(current.directory)
+    current.state['observations'][-1]['answer'] = 'Unsaved authoritative current'
+    available = current.available_observations()
+    assert [record['observation_id'] for record in available] == ['prior-second', 'current-first', 'shared']
+    assert available[-1]['answer'] == 'Unsaved authoritative current'
+
+
+def test_history_without_creation_timestamp_uses_persisted_start_time(music):
+    for identity, timestamp in [('turn_a', 300), ('turn_z', 100)]:
+        context = TurnContext.create(music.project.root, 'Prior', turn_id=identity)
+        context.state.pop('created_at', None)
+        context.update(started_at=timestamp)
+        context.record_observation({'observation_id': identity, 'kind': 'listening', 'answer': identity})
+    assert [record['observation_id'] for record in music.context.available_observations()] == ['turn_z', 'turn_a']
+
+
+def test_earlier_contexts_use_durable_event_times_instead_of_last_save(music, monkeypatch):
+    import speech_agent.execution.context as context_module
+    for identity, timestamp in [('turn_a', 300), ('turn_z', 100)]:
+        context = TurnContext.create(music.project.root, 'Earlier pending context', turn_id=identity)
+        context.state.pop('created_at', None)
+        with monkeypatch.context() as patch:
+            patch.setattr(context_module.time, 'time', lambda: timestamp)
+            context.record_observation({'observation_id': identity, 'kind': 'listening', 'answer': identity})
+    older = TurnContext.load(music.project.root/'turns'/'turn_z')
+    older.update(instruction='A later save does not make this turn newest')
+    reopened = TurnContext.load(music.context.directory)
+    assert [record['observation_id'] for record in reopened.available_observations()] == ['turn_z', 'turn_a']
+
+
+def test_undated_history_stays_older_than_dated_evidence(music):
+    undated = TurnContext.create(music.project.root, 'Undated', turn_id='turn_z')
+    undated.state.pop('created_at', None)
+    undated.update(observations=[{'observation_id': 'undated', 'kind': 'listening', 'answer': 'Old'}])
+    dated = TurnContext.create(music.project.root, 'Dated', turn_id='turn_a')
+    dated.update(created_at=100)
+    dated.record_observation({'observation_id': 'dated', 'kind': 'listening', 'answer': 'New'})
+    assert [record['observation_id'] for record in music.context.available_observations()] == ['undated', 'dated']
+
 def test_checkpoint_changes_in_place_invalidate_music_cache(music,tmp_path):
     checkpoint=tmp_path/'weights'; checkpoint.write_bytes(b'first')
     music.config['muscriptor']={'checkpoint':str(checkpoint)}

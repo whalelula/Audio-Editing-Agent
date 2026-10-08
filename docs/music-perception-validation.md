@@ -26,7 +26,7 @@
 
 真实注册工具以 1 秒前缀加原始 12 秒波形的输入，明确选 1–13 秒，音频片段与原 12 秒逐样本一致。MuScriptor 完整输出 10 个估计音符，全部 source 时间只增加一次 1 秒，JSON 与 SMF 可读；局部 query 返回与范围重叠的音符。
 
-实际工具调用还包括 energy/spectral 瞬态、envelope、MOSS 原生有序 A/B、measure 和无音频的 `workflow_finish` 证据引用。9 次工具调用只执行 2 次真实引擎推理，重复请求、下一轮和重新打开后的缓存均无额外引擎调用。保存后重新打开仍能读取完整 MIDI/观察。证据：`tool-product-offset-probe.json`。复制、取消后完整资产保留与边界拒绝也由行为测试覆盖。
+实际工具调用还包括 energy/spectral 瞬态、envelope、MOSS 原生有序 A/B 和无音频的 `workflow_finish` 证据引用。9 次工具调用只执行 2 次真实引擎推理，重复请求、下一轮和重新打开后的缓存均无额外引擎调用。保存后重新打开仍能读取完整 MIDI/观察。证据：`tool-product-offset-probe.json`。复制、取消后完整资产保留与边界拒绝也由行为测试覆盖。
 
 MIDI 绑定不可变 sample/render 及原帧范围。改变音频须产生新的分析，不能重绑旧 MIDI；不提供外部 MIDI 导入、编辑、重合成。所有 MIDI/DSP 时间已经是 source seconds；MOSS 回答中的时间保持每侧 excerpt seconds，报告时使用对应 source offset 一次。
 
@@ -83,8 +83,14 @@ Task4 完整 `python -m pytest -q` 实际结果：1020 passed、1 skipped、1 fa
 
 CUDA device 修复后的 MuScriptor/音乐工具/worker import 检查 36 passed；摘要描述校正后的 plugin configuration/MuScriptor 检查 25 passed（9.06 秒，仅两项既有提醒）。
 
-Task4 native build/typecheck 与 wire schema 检查已通过；Task5 native build 已由控制器在 all_modality 依赖验证后完成。Task5 native typecheck 实际返回 0。独立审查与生产代码修复后的最终完整测试由控制器在本提交后执行，尚不作为已通过记录。
+控制器随后在生产代码 `946592d`（文档补充提交 `077944c`）运行完整 `python -m pytest -q`：1024 passed、1 skipped、2 项已有 FastAPI/Starlette 弃用提醒，347.96 秒，日志 `.runtime/music-final-pytest.log`。这次完整结果覆盖此前 MuScriptor CUDA device 修复，保留上文失败测试的历史记录。独立最终审查之后的六项修正另行运行相关回归，不能把修正之前的完整结果当作这些后续改动的验证。
+
+最终审查修正的相关回归：`tests/test_moss_music.py tests/test_music_tools.py tests/test_muscriptor.py tests/test_task_completion.py tests/test_completion_contract.py tests/test_turn_service.py tests/test_turns.py`，107 passed，16.82 秒，仍仅上述两项已有提醒。MOSS 启动环境测试使用真实本地替代子进程，验证父进程 numeric/UUID/MIG 可见设备映射、单卡隔离、未设置掩码及无效/不可用掩码拒绝，不启动真实 GPU。混合 selector 类型、重复或重叠 UUID 前缀均保守拒绝，避免设备别名；这不是新的容量测量。DSP 摘要保留两个瞬态检测总数、包络候选与峰值总数、最多 8 条测量及截断/受限标记；历史观察依据持久化时间排序，当前状态优先，完成报告和重新打开后的上下文均保留有效测量。MuScriptor 测试源码改从安装记录或 `MUSCRIPTOR_TEST_SOURCE` 读取，不再绑定本机源码路径。
+
+Task4 native build/typecheck 与 wire schema 检查已通过；控制器最终 native build/typecheck 同样通过，依赖来自 all_modality；MuScriptor 与 MOSS 的新增专用依赖保持各自独立。
 
 ## 暂停服务的恢复
 
-AuK 在 GPU7 实际重启因另一用户约 8.3 GiB 占用而加载 OOM；用户随后明确答复“允许 AuK 暂时停止”，因此当前按授权保持停止，不宣称恢复健康。ACE-Step 继续按授权暂停。失败自有进程已回收，没有终止外部工作。Stable Audio 已从 `all_modality` 在 GPU6 恢复，25.939 秒后 phase=ready、loaded=true、configuration_matches=true，证据 `.runtime/all-modality-restored-services.json`。本段不把原已删除服务目录的退出误写成旧服务恢复。
+AuK 在 GPU7 首次重启因另一用户约 8.3 GiB 占用而加载 OOM；用户当时明确允许暂时停止，失败自有进程已回收，没有终止外部工作。用户随后告知 GPU7 空闲并要求验证 AuK，控制器已从 `all_modality` 在 GPU7 恢复：加载 23.75 秒后 ready、loaded=true、configuration_matches=true。实际 `instruct_tts` 使用文本“今天的测试已经完成”，PE 与生成共 5.165 秒，输出 4 秒、24000Hz、单声道 FLOAT、有限采样值、peak 0.8854；独立 Qwen 转写“今天的测试已经完成。”与请求一致。推理复用已加载服务，结束后仍 ready，证据 `.runtime/auk-restoration-validation/report.json`。
+
+Stable Audio 已从 `all_modality` 在 GPU6 恢复，25.939 秒后 phase=ready、loaded=true、configuration_matches=true，证据 `.runtime/all-modality-restored-services.json`。最终状态 `.runtime/final-service-status.json` 确认 AuK 与 Stable Audio 均 ready、loaded 且配置匹配；仅 ACE-Step 继续按授权暂停。

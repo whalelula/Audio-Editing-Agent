@@ -22,6 +22,7 @@ class TurnContext:
         cls.validate_id(turn_id)
         directory = Path(project_root).resolve() / 'turns' / turn_id
         context = cls(directory, dict(turn_id=turn_id, instruction=instruction,
+            created_at=time.time(),
             output_dir=str(directory), baseline_sample_id=None, engine_attempts={},
             renders=[], observations=[], transcripts={}, status='pending', tool_calls=0))
         context.save()
@@ -115,12 +116,24 @@ class TurnContext:
     def available_observations(self):
         """Registered evidence across durable turns, with active in-memory state authoritative."""
         records = {}
-        for path in sorted(self.directory.parent.glob('turn_*/context.json')):
+        history = []
+        for path in self.directory.parent.glob('turn_*/context.json'):
             if path.parent == self.directory or not path.resolve().is_relative_to(self.directory.parent.resolve()):
                 continue
-            for record in json.loads(path.read_text()).get('observations', []):
+            state = json.loads(path.read_text())
+            timestamp = state.get('created_at', state.get('started_at'))
+            if timestamp is None:
+                # Earlier pending contexts may have neither timestamp. Use
+                # durable event times; undated evidence precedes dated turns.
+                events = [json.loads(event.read_text())['time'] for event in path.parent.glob('events/*.json')]
+                timestamp = min(events) if events else 0
+            history.append((timestamp, state))
+        for _, state in sorted(history, key=lambda item: item[0]):
+            for record in state.get('observations', []):
+                records.pop(record['observation_id'], None)
                 records[record['observation_id']] = copy.deepcopy(record)
         for record in self.state['observations']:
+            records.pop(record['observation_id'], None)
             records[record['observation_id']] = copy.deepcopy(record)
         return list(records.values())
 

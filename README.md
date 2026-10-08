@@ -142,7 +142,7 @@ Qwen 每次完整描述或转写默认最多 600 秒（`qwen.total_timeout_secon
 
 音频 dsh 插件调用同一个 Python 服务，不各自保存工程。omni-lens 通过配置选择远端服务或官方 Qwen 云端插件。
 
-- AudioSample 只保存音频数据、采样率、文件路径和 ID；声道数与时长由音频计算。不保存类别或操作历史，内容判断由 omni-lens 提供。新工程格式为 v5；已有 v5 记录缺少播放终点时按素材末尾处理。
+- AudioSample 只保存音频数据、采样率、文件路径和 ID；声道数与时长由音频计算。不保存类别或操作历史，内容判断由 omni-lens 提供。新工程格式为 v6；只接受 v6，旧格式拒绝打开且不迁移。
 - AudioClip 是播放实例；不定义 arrangement track。`duration = (有效终点 - source_offset) / playback_rate`，不可直接赋值。`source_end` 是原素材内的秒数，默认 `None` 表示素材末尾；必须晚于起点且不超过素材时长。
 - `gain` 是线性幅度倍率，`0.5` 是半幅、约 −6.02 dB。不支持包络或自动化；`position` 保存在 AudioClip 中，Playlist 管理 Clip。多个 Clip 可引用同一资产，独立调整播放属性。
 - 分离结果进入播放时，使用原子替换移除原始播放实例，原始资产仍在库中。
@@ -154,7 +154,7 @@ Qwen 每次完整描述或转写默认最多 600 秒（`qwen.total_timeout_secon
 
 ## 工程格式
 
-`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 5`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出不能用于完成当前任务，旧观察不能证明变化后的声音。
+`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 6`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出不能用于完成当前任务，旧观察不能证明变化后的声音。
 
 非空 Playlist 从时间零导出到最后一个片段结束。移除全部片段后，导出与本轮开始时播放内容等长的静音；单次任务沿用输入时长。这个备用时长保存在 `playlist.empty_duration`，不影响非空 Playlist 的长度。没有初始音频的空工程不能导出。
 
@@ -162,7 +162,7 @@ Qwen 每次完整描述或转写默认最多 600 秒（`qwen.total_timeout_secon
 
 `playing_inspect` 不返回操作历史。模型工具只返回资产 ID、时长、操作类型和安排播放必需的信息；完整生成参数不进入工具结果。dsh 仍保存它实际收到的对话与工具消息。
 
-已有 v5 工程缺少 `source_end` 时按素材末尾读取，不自动改写文件。更早的工程格式不迁移，打开时会提示新建工程；需要复用时，将旧 `output.wav` 作为新任务的输入。
+只接受 v6 工程，v5 及更早格式均拒绝打开，不提供迁移。需要复用旧输出时，将旧 `output.wav` 作为新任务的输入。
 
 ## 固定版本与测试
 

@@ -3,10 +3,43 @@ import importlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+import os
 
 import numpy as np
 import pytest
 import soundfile as sf
+
+
+def muscriptor_test_paths(root=None):
+    """Optional upstream dependencies follow the installation, with test overrides."""
+    from speech_agent.installation import read_record, select_runtime
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+    record = select_runtime(None, {}, root)/'installation.json'
+    installed = read_record(record).get('engines', {}).get('muscriptor', {}) if record.is_file() else {}
+    python = os.environ.get('MUSCRIPTOR_TEST_PYTHON') or installed.get('python')
+    source = os.environ.get('MUSCRIPTOR_TEST_SOURCE') or installed.get('repo')
+    return (Path(python) if python else None, Path(source) if source else None)
+
+
+def test_upstream_test_dependencies_follow_recorded_runtime_and_explicit_overrides(tmp_path, monkeypatch):
+    monkeypatch.delenv('MUSCRIPTOR_TEST_PYTHON', raising=False)
+    monkeypatch.delenv('MUSCRIPTOR_TEST_SOURCE', raising=False)
+    runtime = tmp_path/'selected-runtime'
+    runtime.mkdir()
+    (tmp_path/'.runtime').mkdir()
+    (tmp_path/'.runtime/runtime-path').write_text(str(runtime))
+    (runtime/'installation.json').write_text(json.dumps({'engines': {'muscriptor': {
+        'python': str(tmp_path/'recorded-python'), 'repo': str(tmp_path/'recorded-source')}}}))
+    assert muscriptor_test_paths(tmp_path) == (tmp_path/'recorded-python', tmp_path/'recorded-source')
+    monkeypatch.setenv('MUSCRIPTOR_TEST_SOURCE', str(tmp_path/'override-source'))
+    monkeypatch.setenv('MUSCRIPTOR_TEST_PYTHON', str(tmp_path/'override-python'))
+    assert muscriptor_test_paths(tmp_path) == (tmp_path/'override-python', tmp_path/'override-source')
+
+
+def test_absent_optional_upstream_installation_has_no_machine_specific_fallback(tmp_path, monkeypatch):
+    monkeypatch.delenv('MUSCRIPTOR_TEST_PYTHON', raising=False)
+    monkeypatch.delenv('MUSCRIPTOR_TEST_SOURCE', raising=False)
+    assert muscriptor_test_paths(tmp_path) == (None, None)
 
 
 def runtime_module():
@@ -136,14 +169,14 @@ def test_runtime_loads_once_and_preserves_preprocessing_parameters_and_source(tm
     original = source.read_bytes()
     weights = tmp_path/'model.safetensors'
     weights.write_bytes(b'fixture')
-    python = Path(os.environ.get('MUSCRIPTOR_TEST_PYTHON', '/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python'))
-    if not python.is_file():
-        pytest.skip('MuScriptor environment needed for real Torch and official resampling')
+    python, repository = muscriptor_test_paths()
+    if python is None or not python.is_file() or repository is None or not (repository/'muscriptor/utils/audio.py').is_file():
+        pytest.skip('Optional MuScriptor interpreter/source absent; install it or set MUSCRIPTOR_TEST_PYTHON and MUSCRIPTOR_TEST_SOURCE')
     script = '''import json, sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 from speech_agent.models.muscriptor.runtime import MuScriptorRuntime
-sys.path.insert(0, '/mnt/workspace/jingchong/code/muscriptor')
+sys.path.insert(0, sys.argv[2])
 from muscriptor.utils.audio import resample
 import torch
 loads, calls = [], []
@@ -175,7 +208,7 @@ sf.write(root/'boundary.wav', __import__('numpy').zeros(220501,dtype='float32'),
 boundary = instance.transcribe(dict(source_path=str(root/'boundary.wav'),output_dir=str(root/'output3'),instruments=None))
 print(json.dumps(dict(result=result,loads=loads,calls=calls,lazy=lazy,resample_match=resample_match,boundary=boundary)))
 '''
-    child = subprocess.run([str(python), '-c', script, str(tmp_path)], capture_output=True, text=True, timeout=45)
+    child = subprocess.run([str(python), '-c', script, str(tmp_path), str(repository)], capture_output=True, text=True, timeout=45)
     assert child.returncode == 0, child.stderr
     data = json.loads(child.stdout)
     assert data['lazy'] and data['loads'] == [[str(weights), {'device': 'cpu', 'dtype': 'float32'}]]
@@ -241,8 +274,8 @@ def test_real_worker_reuses_load_and_cancellation_keeps_completed_trace_then_rel
     import time
     from speech_agent.models.bootstrap import create_worker
     from speech_agent.models.clients import EngineError
-    python = Path(os.environ.get('MUSCRIPTOR_TEST_PYTHON', '/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python'))
-    if not python.is_file():
+    python, _ = muscriptor_test_paths()
+    if python is None or not python.is_file():
         pytest.skip('MuScriptor environment needed for real Torch/torchaudio worker preprocessing')
     repository = tmp_path/'official-source-fixture'
     package = repository/'muscriptor'
@@ -331,10 +364,10 @@ def test_preload_keeps_official_default_device_sync_on_the_configured_gpu(tmp_pa
     """
     import os
     import subprocess
-    python = Path(os.environ.get('MUSCRIPTOR_TEST_PYTHON', '/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python'))
-    accelerator = Path('/mnt/workspace/jingchong/code/muscriptor/muscriptor/accelerator.py')
-    if not python.is_file() or not accelerator.is_file():
-        pytest.skip('Recorded MuScriptor interpreter/source needed for upstream synchronization contract')
+    python, repository = muscriptor_test_paths()
+    accelerator = repository/'muscriptor/accelerator.py' if repository is not None else None
+    if python is None or not python.is_file() or accelerator is None or not accelerator.is_file():
+        pytest.skip('Optional MuScriptor interpreter/source absent; install it or set MUSCRIPTOR_TEST_PYTHON and MUSCRIPTOR_TEST_SOURCE')
     weights = tmp_path/'model.safetensors'
     weights.write_bytes(b'fixture')
     script = r'''import importlib.util, json, sys

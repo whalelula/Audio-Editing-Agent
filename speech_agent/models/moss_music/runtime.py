@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
 import sys
@@ -17,6 +18,32 @@ from .checks import asset_checks, validate_config, weight_provenance
 from .contracts import audio_inputs, factual_prompt, validate_question
 
 MAX_RESPONSE_BYTES = 1024*1024
+
+
+def _isolated_cuda_environment(device, environment):
+    """Select an inherited logical device while isolating all SGLang children."""
+    index = int(device[5:])  # validate_config has checked the explicit index.
+    inherited = environment.get('CUDA_VISIBLE_DEVICES')
+    if inherited is None:
+        selected = str(index)
+    else:
+        visible = [token.strip() for token in inherited.split(',')]
+        patterns = (r'(?:0|[1-9][0-9]*)', r'GPU-[0-9A-Fa-f]+(?:-[0-9A-Fa-f]+)*',
+                    r'MIG-(?:[0-9A-Fa-f]+(?:-[0-9A-Fa-f]+)*|GPU-[0-9A-Fa-f]+(?:-[0-9A-Fa-f]+)*/[0-9]+/[0-9]+)')
+        kinds = [next((i for i, pattern in enumerate(patterns) if re.fullmatch(pattern, token)), None)
+                 for token in visible]
+        normalized = [token.lower() for token in visible]
+        # CUDA can stop interpreting a mask at an invalid token. Never turn a
+        # malformed/aliased list into visibility of an otherwise hidden GPU.
+        # Mixed selector forms can alias one device and cannot be resolved here.
+        if (None in kinds or len(set(kinds)) != 1 or len(set(normalized)) != len(normalized)
+                or any(a != b and (a.startswith(b) or b.startswith(a))
+                       for a in normalized for b in normalized if not a.isdecimal())):
+            raise ValueError('MOSS inherited CUDA_VISIBLE_DEVICES is disabled, invalid or ambiguous')
+        if index >= len(visible):
+            raise ValueError(f'MOSS {device} is outside inherited CUDA_VISIBLE_DEVICES')
+        selected = visible[index]
+    return {**environment, 'CUDA_VISIBLE_DEVICES': selected}
 
 
 class MossMusicRuntime:
@@ -71,7 +98,7 @@ class MossMusicRuntime:
             '--disable-cuda-graph', '--disable-piecewise-cuda-graph',
             '--json-model-override-args', json.dumps({'audio_config':audio_config})]
         repo = Path(self.config['repo']).resolve()
-        env = dict(os.environ, CUDA_VISIBLE_DEVICES=self.config.get('device','cuda:0')[5:],
+        env = dict(_isolated_cuda_environment(self.config.get('device','cuda:0'), os.environ),
             HF_ENDPOINT='https://hf-mirror.com', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1',
             TOKENIZERS_PARALLELISM='false')
         env['PYTHONPATH'] = os.pathsep.join([str(repo/'python'), str(repo), env.get('PYTHONPATH','')])
