@@ -87,6 +87,8 @@ CUDA device 修复后的 MuScriptor/音乐工具/worker import 检查 36 passed�
 
 最终审查修正的相关回归：`tests/test_moss_music.py tests/test_music_tools.py tests/test_muscriptor.py tests/test_task_completion.py tests/test_completion_contract.py tests/test_turn_service.py tests/test_turns.py`，107 passed，16.82 秒，仍仅上述两项已有提醒。MOSS 启动环境测试使用真实本地替代子进程，验证父进程 numeric/UUID/MIG 可见设备映射、单卡隔离、未设置掩码及无效/不可用掩码拒绝，不启动真实 GPU。混合 selector 类型、重复或重叠 UUID 前缀均保守拒绝，避免设备别名；这不是新的容量测量。DSP 摘要保留两个瞬态检测总数、包络候选与峰值总数、最多 8 条测量及截断/受限标记；历史观察依据持久化时间排序，当前状态优先，完成报告和重新打开后的上下文均保留有效测量。MuScriptor 测试源码改从安装记录或 `MUSCRIPTOR_TEST_SOURCE` 读取，不再绑定本机源码路径。
 
+在六项修正提交 `0fa03f2` 上再次执行完整 `python -m pytest -q`：**1051 passed、1 skipped、2 项原有依赖弃用提醒，426.03 秒**，日志 `.runtime/music-final-review-fix-pytest.log`。独立复核确认 I1 与 M1–M5 全部解决，修正范围内没有新增问题。审查记录和失败后修复的相关测试日志保存在 `.runtime/music-validation/final-review-evidence/`；实现决策记录为 `.runtime/music-validation/implementation-decisions.json`。此后仅更新验证说明和清理临时审查文件，运行代码不变。
+
 Task4 native build/typecheck 与 wire schema 检查已通过；控制器最终 native build/typecheck 同样通过，依赖来自 all_modality；MuScriptor 与 MOSS 的新增专用依赖保持各自独立。
 
 ## 暂停服务的恢复
