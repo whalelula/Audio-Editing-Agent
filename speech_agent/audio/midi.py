@@ -43,7 +43,11 @@ def validate_observed(observed):
 
 
 def canonical_notes(notes, observed):
-    """Validate estimates and explicitly synthesize short percussion offsets."""
+    """Validate estimates and explicitly synthesize short percussion offsets.
+
+    end_estimated marks synthetic fallback or boundary-censored ends; ordinary
+    explicit model-predicted offsets remain False, though all notes are estimates.
+    """
     if not isinstance(notes, (list, tuple)):
         raise ValueError('notes must be a sequence of note records')
     result, ids = [], set()
@@ -178,19 +182,20 @@ def midi_compare(candidate, reference, onset_tolerance=.05, offset_tolerance=.05
     cstart, rstart = candidate['observed']['start_seconds'], reference['observed']['start_seconds']
     by_pitch = defaultdict(list)
     for index, note in enumerate(rnotes):
-        by_pitch[note['pitch']].append((note['start_seconds']-rstart, index))
+        by_pitch[(note['is_drum'], note['pitch'])].append((note['start_seconds']-rstart, index))
     for entries in by_pitch.values(): entries.sort()
     rows, columns = [], []
     for ci, cn in enumerate(cnotes):
         relative = cn['start_seconds']-cstart
-        entries = by_pitch[cn['pitch']]
+        entries = by_pitch[(cn['is_drum'], cn['pitch'])]
         left = bisect_left(entries, (relative-onset-1e-12, -1))
         right = bisect_right(entries, (relative+onset+1e-12, len(rnotes)))
         for _, ri in entries[left:right]:
             rn = rnotes[ri]
             duration = rn['end_seconds']-rn['start_seconds']
             delta = abs((cn['end_seconds']-cstart)-(rn['end_seconds']-rstart))
-            if cn['is_drum'] or rn['is_drum'] or delta <= max(offset, ratio*duration)+1e-12:
+            unavailable = cn['is_drum'] or cn['end_estimated'] or rn['end_estimated']
+            if unavailable or delta <= max(offset, ratio*duration)+1e-12:
                 rows.append(ci); columns.append(ri)
     if cnotes and rnotes:
         graph = csr_matrix((np.ones(len(rows), dtype=np.int8), (rows, columns)), shape=(len(cnotes), len(rnotes)))
@@ -202,9 +207,20 @@ def midi_compare(candidate, reference, onset_tolerance=.05, offset_tolerance=.05
         if ri < 0: continue
         cn, rn = cnotes[ci], rnotes[ri]
         used.add(ri)
+        unavailable_reasons = []
+        if cn['is_drum']:
+            unavailable_reasons.append('drum_duration_synthetic')
+        if cn['end_estimated']:
+            unavailable_reasons.append('candidate_end_estimated')
+        if rn['end_estimated']:
+            unavailable_reasons.append('reference_end_estimated')
         pair = dict(candidate_note_id=cn['note_id'], reference_note_id=rn['note_id'], pitch=cn['pitch'],
+                    is_drum=cn['is_drum'],
                     onset_delta_seconds=(cn['start_seconds']-cstart)-(rn['start_seconds']-rstart),
-                    offset_delta_seconds=None if cn['is_drum'] or rn['is_drum'] else
+                    candidate_end_estimated=cn['end_estimated'], reference_end_estimated=rn['end_estimated'],
+                    offset_comparison_available=not unavailable_reasons,
+                    offset_unavailable_reasons=unavailable_reasons,
+                    offset_delta_seconds=None if unavailable_reasons else
                     (cn['end_seconds']-cstart)-(rn['end_seconds']-rstart))
         matches.append(pair)
         keys = ('instrument', 'program', 'is_drum')
@@ -216,11 +232,14 @@ def midi_compare(candidate, reference, onset_tolerance=.05, offset_tolerance=.05
     return dict(estimates=True, alignment='each_observed_start; no inferred alignment',
                 candidate_observed=copy.deepcopy(candidate['observed']), reference_observed=copy.deepcopy(reference['observed']),
                 parameters=dict(onset_tolerance=onset, offset_tolerance=offset, offset_ratio=ratio,
-                                offset_ratio_duration='reference', drum_offsets_excluded=True),
+                                offset_ratio_duration='reference', drum_offsets_excluded=True,
+                                estimated_offsets_excluded=True, matching_partition=['is_drum', 'pitch']),
                 candidate_note_count=len(cnotes), reference_note_count=len(rnotes), matched_count=len(matches),
                 matches=matches[:LIST_LIMIT], unmatched_candidate_count=len(unmatched_c),
+                unavailable_offset_match_count=sum(not pair['offset_comparison_available'] for pair in matches),
                 unmatched_reference_count=len(unmatched_r), unmatched_candidate=unmatched_c[:LIST_LIMIT],
                 unmatched_reference=unmatched_r[:LIST_LIMIT], instrument_difference_count=len(differences),
                 instrument_differences=differences[:LIST_LIMIT], list_limit=LIST_LIMIT,
                 lists_truncated=any(len(seq)>LIST_LIMIT for seq in (matches, unmatched_c, unmatched_r, differences)),
-                warnings=[ESTIMATE_WARNING, 'Matching reports estimates; no automatic time stretch or transposition.'])
+                warnings=[ESTIMATE_WARNING, 'Matching reports estimates; no automatic time stretch or transposition.',
+                          'Drum durations and synthetic or censored pitched offsets are unavailable for offset gating and numeric offset differences.'])

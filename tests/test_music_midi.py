@@ -285,3 +285,46 @@ def test_offset_ratio_uses_reference_duration_and_zero_tolerances_are_exact():
     assert midi.midi_compare(asset([note(end=1.8)]),asset([note(end=1.7)]),offset_tolerance=0,offset_ratio=.2)['matched_count'] == 1
     assert midi.midi_compare(asset([note()]),asset([note()]),onset_tolerance=0,offset_tolerance=0,offset_ratio=0)['matched_count'] == 1
     assert midi.midi_compare(asset([note(start=1.126)]),asset([note()]),onset_tolerance=0)['matched_count'] == 0
+
+
+def test_compare_separates_drum_and_pitched_namespaces_even_with_reordered_inventory():
+    midi = importlib.import_module('speech_agent.audio.midi')
+    piano = note(start=1.2,end=1.9,id='piano')
+    drum = note(start=1.2,end=1.25,id='drum',instrument='kit',drum=True)
+    separated = midi.midi_compare(asset([piano]),asset([drum]))
+    assert separated['matched_count'] == 0
+    assert separated['unmatched_candidate_count'] == 1
+    assert separated['unmatched_reference_count'] == 1
+    mixed = midi.midi_compare(asset([piano,drum]),asset([drum,piano]))
+    assert mixed['matched_count'] == 2
+    assert mixed['instrument_difference_count'] == 0
+    assert {(pair['candidate_note_id'],pair['reference_note_id']) for pair in mixed['matches']} == {('piano','piano'),('drum','drum')}
+
+
+@pytest.mark.parametrize('synthetic_end,explicit_end', [(2,2.5),(2,1.4)])
+def test_unavailable_pitched_offset_matches_onset_without_numeric_offset_claim(synthetic_end,explicit_end):
+    midi = importlib.import_module('speech_agent.audio.midi')
+    estimated = note(start=1.2,end=synthetic_end,id='estimated') | {'end_estimated':True}
+    explicit = note(start=1.2,end=explicit_end,id='explicit')
+    for candidate,reference,reason in [(estimated,explicit,'candidate_end_estimated'),
+                                       (explicit,estimated,'reference_end_estimated')]:
+        result = midi.midi_compare(asset([candidate]),asset([reference]))
+        assert result['matched_count'] == 1
+        pair = result['matches'][0]
+        assert pair['offset_delta_seconds'] is None
+        assert pair['offset_comparison_available'] is False
+        assert pair['offset_unavailable_reasons'] == [reason]
+        assert pair['candidate_end_estimated'] is candidate['end_estimated']
+        assert pair['reference_end_estimated'] is reference['end_estimated']
+        assert result['unavailable_offset_match_count'] == 1
+        assert any('synthetic or censored' in warning.lower() for warning in result['warnings'])
+
+
+def test_explicit_pitched_offsets_remain_available_and_gated():
+    midi = importlib.import_module('speech_agent.audio.midi')
+    result = midi.midi_compare(asset([note(end=1.65)]),asset([note(end=1.625)]))
+    pair = result['matches'][0]
+    assert pair['offset_comparison_available'] is True
+    assert pair['offset_unavailable_reasons'] == []
+    assert pair['offset_delta_seconds'] == pytest.approx(.025)
+    assert result['unavailable_offset_match_count'] == 0

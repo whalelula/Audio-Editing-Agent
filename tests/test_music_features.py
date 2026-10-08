@@ -176,3 +176,19 @@ def test_energy_global_floor_is_relative_to_rms_not_to_small_increments():
     result = functions().transients(data,16000)
     assert result['energy_candidates'] == []
     assert result['parameters']['energy_global_floor_quantity'] == 'max_rms'
+
+
+def test_five_ms_event_peak_support_excludes_next_candidate_even_in_fallback():
+    data = np.zeros((16000,1))
+    data[3200:3280] = .1
+    data[3280:3440] = 1
+    result = functions().envelope(data,16000,candidate_times=[.2,.205])
+    first,second = result['candidate_measurements']
+    # The shortened first window contains80 samples at .1 plus160 zeros.
+    assert first['peak_rms'] == pytest.approx(.05773502691896258)
+    assert first['peak_rms'] <= .1
+    assert first['peak_support_end_seconds'] <= .205
+    assert first['peak_support_shortened'] is True
+    assert first['peak_search_censored'] is True
+    assert first['decay_end_seconds'] <= .205
+    assert second['peak_rms'] > first['peak_rms']

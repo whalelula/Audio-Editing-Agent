@@ -58,7 +58,14 @@ def _rms(data):
             values = np.sqrt(np.maximum(0, (integral[right]-integral[left])/(right-left)))
         except FloatingPointError as exc:
             raise ValueError('Audio magnitude exceeds finite analysis range') from exc
-    return centers / ANALYSIS_RATE, values
+    return centers / ANALYSIS_RATE, values, integral
+
+
+def _supported_rms(integral, centers, stop_frame):
+    centers = np.asarray(centers, dtype=int)
+    left = np.maximum(0, centers-RMS_WINDOW//2)
+    right = np.minimum(stop_frame, centers+RMS_WINDOW//2)
+    return np.sqrt(np.maximum(0, (integral[right]-integral[left])/(right-left)))
 
 
 def _local_maxima(values):
@@ -123,7 +130,7 @@ def _flux(data):
 
 
 def _transients(data, duration, merge_seconds):
-    times, rms = _rms(data)
+    times, rms, _ = _rms(data)
     delta = np.maximum(0, rms-np.concatenate((np.zeros(min(4,len(rms))), rms[:-4])))
     spectral = _flux(data)
     energy_candidates = _candidates(times, delta, floor=.02, multiplier=2, merge_seconds=merge_seconds, rms=rms)
@@ -152,7 +159,7 @@ def transients(data, sample_rate, *, merge_seconds=.08):
 
 def envelope(data, sample_rate, *, candidate_times=None):
     data, duration = _audio(data, sample_rate)
-    times, rms = _rms(data)
+    times, rms, integral = _rms(data)
     notices = list(WARNINGS) + ['Time-to-peak and decay are envelope measurements, not physical attack time or RT60.']
     if candidate_times is None:
         result = _transients(data, duration, .08)
@@ -169,6 +176,7 @@ def envelope(data, sample_rate, *, candidate_times=None):
     measurements = []
     for index, candidate in enumerate(candidates[:LIST_LIMIT]):
         next_candidate = candidates[index+1] if index+1<len(candidates) else duration
+        support_end_frame = min(len(data), math.ceil(next_candidate*ANALYSIS_RATE))
         peak_end = min(candidate+.08, next_candidate, duration)
         # Centered RMS windows must finish before a subsequent candidate.
         safe_peak_end = min(peak_end, next_candidate-.01) if next_candidate<duration else peak_end
@@ -176,20 +184,24 @@ def envelope(data, sample_rate, *, candidate_times=None):
         # A sub-hop candidate near the end still receives a real local window;
         # never label an earlier curve sample as its peak.
         center = min(len(data)-1, round(candidate*ANALYSIS_RATE))
-        local = data[max(0,center-RMS_WINDOW//2):min(len(data),center+RMS_WINDOW//2)]
-        candidate_rms = float(np.sqrt(np.mean(local*local)))
+        candidate_rms = float(_supported_rms(integral, [center], support_end_frame)[0])
         peak_times = np.concatenate(([candidate],times[eligible]))
-        peak_values = np.concatenate(([candidate_rms],rms[eligible]))
+        peak_values = np.concatenate(([candidate_rms],_supported_rms(integral, eligible*HOP, support_end_frame)))
         peak_index = int(np.argmax(peak_values))
         peak_time, peak = float(peak_times[peak_index]), float(peak_values[peak_index])
-        history = rms[(times>=candidate-.4)&(times<candidate)]
+        peak_center = center if peak_index==0 else int(eligible[peak_index-1])*HOP
+        peak_support_start = max(0,peak_center-RMS_WINDOW//2)
+        peak_support_end = min(support_end_frame,peak_center+RMS_WINDOW//2)
+        history_indices = np.flatnonzero((times>=candidate-.4)&(times<candidate))
+        history = _supported_rms(integral, history_indices*HOP, support_end_frame)
         background = float(np.median(history)) if len(history) else 0.
         threshold = max(peak*.1, background*2)
         stop = min(next_candidate, peak_time+1, duration)
         reason = 'next_candidate' if next_candidate < duration and next_candidate <= peak_time+1 else (
             'one_second_limit' if peak_time+1 < duration else 'excerpt_end')
         decay_indices = np.flatnonzero((times>peak_time)&(times<stop))
-        crossing = decay_indices[rms[decay_indices]<=threshold]
+        decay_rms = _supported_rms(integral, decay_indices*HOP, support_end_frame)
+        crossing = decay_indices[decay_rms<=threshold]
         valid_peak = peak>0 and threshold<peak
         if len(crossing) and valid_peak:
             decay_time = float(times[int(crossing[0])])
@@ -199,6 +211,9 @@ def envelope(data, sample_rate, *, candidate_times=None):
             if not valid_peak: reason = 'no_distinct_peak_above_background' if peak else 'no_positive_peak'
         measurements.append(dict(candidate_time_seconds=candidate, peak_time_seconds=peak_time,
                                  peak_rms=peak, time_to_peak_seconds=max(0.,peak_time-candidate),
+                                 peak_support_start_seconds=peak_support_start/ANALYSIS_RATE,
+                                 peak_support_end_seconds=peak_support_end/ANALYSIS_RATE,
+                                 peak_support_shortened=peak_support_end-peak_support_start<RMS_WINDOW,
                                  peak_search_censored=safe_peak_end<candidate+.08,
                                  background_rms=background, decay_threshold_rms=threshold,
                                  decay_seconds=max(0.,decay_time-peak_time), decay_end_seconds=decay_time,
@@ -212,6 +227,7 @@ def envelope(data, sample_rate, *, candidate_times=None):
                 candidate_measurements_total=len(candidates), lists_truncated=max(len(peaks),len(candidates))>LIST_LIMIT,
                 parameters=dict(analysis_sample_rate=ANALYSIS_RATE, rms_window_seconds=.02, hop_seconds=.005,
                                 centered_windows=True, channel_combination='mean_power', peak_search_seconds=.08,
+                                candidate_rms_support_clamped_to_next_candidate=True,
                                 decay_peak_ratio=.1, background_previous_seconds=.4, background_median_multiplier=2,
                                 decay_search_seconds=1., curve_limit=CURVE_LIMIT, list_limit=LIST_LIMIT),
                 warnings=notices)
