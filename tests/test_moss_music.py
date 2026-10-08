@@ -185,10 +185,6 @@ def test_real_jsonl_worker_cleans_child_group_and_recovers(local_moss,mode):
             worker.cancel()
         thread.join(8)
         assert not thread.is_alive() and errors
-        deadline=time.monotonic()+3
-        while Path(f'/proc/{launch["pid"]}/stat').exists() and time.monotonic()<deadline:
-            if Path(f'/proc/{launch["pid"]}/stat').read_text().split()[2]=='Z':break
-            time.sleep(.02)
         assert not Path(f'/proc/{launch["pid"]}/stat').exists() or Path(f'/proc/{launch["pid"]}/stat').read_text().split()[2]=='Z'
         result=worker.request(dict(op='analyze',config=cfg,source_path=str(a),question='describe',output_dir=str(out)))
         assert result['completion_status']=='complete'
@@ -227,8 +223,6 @@ sys.exit(0)
         worker.process.wait(timeout=2)
         pid=int(pidfile.read_text())
         worker.close()
-        deadline=time.monotonic()+2
-        while Path(f'/proc/{pid}/stat').exists() and Path(f'/proc/{pid}/stat').read_text().split()[2]!='Z' and time.monotonic()<deadline:time.sleep(.01)
         assert not Path(f'/proc/{pid}/stat').exists() or Path(f'/proc/{pid}/stat').read_text().split()[2]=='Z'
         assert unrelated.poll() is None
     finally:
@@ -326,3 +320,61 @@ def test_occupied_port_is_not_adopted_or_terminated(local_moss):
         with pytest.raises(ValueError,match='occupied'):runtime.preload()
         assert runtime.process is None
         assert occupied.getsockname()[1]==cfg['internal_port']
+
+
+@pytest.mark.parametrize('leader_exited', [False,True])
+def test_close_waits_until_allocating_descendant_is_gone_at_return(tmp_path,leader_exited):
+    from speech_agent.models.clients import JsonlWorker
+    import subprocess
+    child_code='import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); data=bytearray(256*1024*1024); print("ready",flush=True); time.sleep(60)'
+    leader=tmp_path/'leader.py'
+    leader.write_text('''import json,os,subprocess,sys
+child=subprocess.Popen([sys.executable,'-c',sys.argv[1]],stdout=subprocess.PIPE,text=True)
+assert child.stdout.readline().strip()=='ready'
+r=json.loads(sys.stdin.readline());print(json.dumps({'id':r['id'],'ok':True,'result':{'child':child.pid}}),flush=True)
+if r['exit']:sys.exit(0)
+sys.stdin.read()
+''')
+    unrelated=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)'],start_new_session=True)
+    worker=JsonlWorker([sys.executable,str(leader),child_code],timeout=5)
+    pid=None
+    try:
+        pid=worker.request({'exit':leader_exited})['child']
+        if leader_exited:worker.process.wait(timeout=2)
+        worker.close()
+        stat=Path(f'/proc/{pid}/stat')
+        assert not stat.exists() or stat.read_text().rsplit(')',1)[1].split()[0]=='Z', 'close returned while an owned child was still live'
+        assert unrelated.poll() is None
+    finally:
+        worker.close()
+        if pid is not None:
+            try:os.kill(pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+        unrelated.terminate();unrelated.wait(timeout=2)
+
+
+def test_failed_owned_cleanup_is_bounded_and_blocks_new_process_until_close_succeeds(tmp_path,monkeypatch):
+    from speech_agent.models.clients import JsonlWorker,EngineError,EngineTimeout
+    script=tmp_path/'worker.py'
+    script.write_text('''import json,os,sys,time
+for line in sys.stdin:
+ r=json.loads(line);print(json.dumps({'id':r['id'],'ok':True,'result':{'pid':os.getpid()}}),flush=True)
+''')
+    worker=JsonlWorker([sys.executable,str(script)],timeout=2,cleanup_timeout=.05)
+    try:
+        old=worker.request({})['pid']
+        real_killpg=os.killpg
+        # Simulate SIGKILL not completing promptly (e.g. driver/kernel teardown).
+        # Real owned processes remain; assertions inspect their actual lifetime.
+        with monkeypatch.context() as patch:
+            patch.setattr(os,'killpg',lambda pgid,sig:None if pgid==old else real_killpg(pgid,sig))
+            started=time.monotonic()
+            with pytest.raises(EngineTimeout,match='cleanup'):worker.close()
+            assert time.monotonic()-started<1
+            assert Path(f'/proc/{old}/stat').exists()
+            with pytest.raises(EngineError,match='cleanup'):worker.request({})
+            assert worker.process is None
+        worker.close()
+        assert not Path(f'/proc/{old}/stat').exists()
+        assert worker.request({})['pid']!=old
+    finally:worker.close()
