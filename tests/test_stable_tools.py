@@ -78,12 +78,11 @@ def test_invalid_mode_parameters_do_not_start_engine(stable, arguments):
     assert len(stable.project.state['assets']) == 1
 
 
-def test_stable_generation_final_review_is_not_tts(stable):
+def test_stable_generation_can_be_observed(stable):
     result = generate(stable)
     stable.call('playing_add', {'sample_id': result['sample_id']})
     render = stable.call('mixing_render', {})
-    stable.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content', 'render_id': render['render_id']})
-    assert stable.perception.reviews[-1][0][1] == 'Fulfill the requested change and preserve protected content'
+    stable.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
 
 
 @pytest.mark.parametrize('project_reference', [False, True])
@@ -94,14 +93,10 @@ def test_mixed_generation_does_not_discard_voice_reference(stable, project_refer
     if project_reference:
         stable.project.state['reference_sample_id'] = reference.sample_id
     stable.engines = Engines()
-    speech = stable.call('AuK-generate-tool', {
-        'instruction': 'Say Hello world', 'reference_sample_id': reference.sample_id})
+    speech = stable.call('AuK-generate-tool', {'instruction': 'Say Hello world', 'reference_sample_id': reference.sample_id})
     for asset in (music, speech):
         stable.call('playing_add', {'sample_id': asset['sample_id']})
     render = stable.call('mixing_render', {})
-    result = stable.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content', 'render_id': render['render_id']})
-    assert result['status'] == 'pass'
-    assert stable.perception.reviews[-1][1]['reference_path'] is None
-    stable.call('omni_review', {'criteria': 'Preserve the reference voice',
-                'render_id': render['render_id'], 'reference_sample_id': reference.sample_id})
-    assert stable.perception.reviews[-1][1]['reference_path'] == reference.file_path
+    result = stable.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
+    assert result['answer'] == 'one speaker'
+    stable.call('omni_compare', {'question': 'Preserve the reference voice', 'render_id': render['render_id'], 'reference_sample_id': reference.sample_id})

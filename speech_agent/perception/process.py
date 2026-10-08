@@ -53,15 +53,6 @@ class BoundedQwenPerception:
     def listen(self, path, question):
         return self._request('listen', path=str(path), question=question)
 
-    def review(self, path, criteria, reference_path=None):
-        try:
-            return self._request('review', path=str(path), criteria=criteria,
-                                 reference_path=str(reference_path) if reference_path else None)
-        except (PerceptionError, ValueError, OSError) as exc:
-            return {'status': 'judge_error', 'instruction_satisfied': None, 'unintended_changes': [],
-                    'evidence': [redact_secrets(str(exc), self._secrets)], 'suggested_correction': None,
-                    'windows': [], 'model': self.selected['model'], 'provider': self.selected['provider']}
-
     def transcribe(self, path):
         return self._request('transcribe', path=str(path))
 

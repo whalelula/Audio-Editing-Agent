@@ -9,5 +9,20 @@
       "/properties/playback_rate": "Speed multiplier from 0.01 to 100, default 1. A value of 2 halves duration without changing pitch.",
       "/properties/pitch_semitones": "Independent pitch shift from -48 to 48 semitones, default 0; does not change duration."
     }
+  },
+  "dsp_midi_summary": {
+    "description": "Return a bounded summary of registered estimated MIDI."
+  },
+  "dsp_midi_query": {
+    "description": "Query registered estimated notes in source seconds, with bounded pagination."
+  },
+  "dsp_midi_compare": {
+    "description": "Compare two registered estimated MIDI assets relative to their selected interval starts, using explicit timing tolerances. Note matches are numerical evidence."
+  },
+  "dsp_transients": {
+    "description": "Measure energy and spectral transient candidates in an audio range; source timestamps are candidates, not instrument event counts."
+  },
+  "dsp_envelope": {
+    "description": "Measure RMS envelope, time to peak and censored decay for an audio range. Optional candidate_times are source seconds; measurements are not physical attack time or RT60."
   }
 }

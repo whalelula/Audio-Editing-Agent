@@ -32,16 +32,15 @@ def test_prior_and_current_auk_assets_can_be_edited(tmp_path):
     assert next_result['sample_id'] != result['sample_id']
 
 
-def test_explicit_listening_and_final_review_use_turn_baseline(tmp_path):
+def test_independent_comparison_observes_explicit_turn_baseline(tmp_path):
     service = make_service(tmp_path)
     baseline = service.project.sample(service.context.state['baseline_sample_id'])
     observed = []
     service.perception.listen = lambda path, question: observed.append(path) or {'summary': 'baseline'}
-    service.perception.review = lambda candidate, criteria, reference_path=None: observed.append(reference_path) or {'status': 'pass'}
     service.call('omni_listen', {'sample_id': baseline.sample_id, 'question': 'Describe current playback'})
     render = service.call('mixing_render', {})
-    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
-    assert observed == [baseline.file_path, baseline.file_path]
+    service.call('omni_compare', {'question': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
+    assert observed == [baseline.file_path, render['path'], baseline.file_path]
     report = service.call('workflow_finish', {'render_id': render['render_id']})
     assert Path(report['output_path']).parent == tmp_path / 'turn_2'
     assert not (service.project.root / 'report.json').exists()
@@ -62,9 +61,8 @@ def test_followup_to_tts_is_compared_against_current_playback(tmp_path):
     service.project.state['original_sample_id'] = None
     OperationLog(service.project.root).record('AuK-generate-tool', 'instruct_tts', {'sample': sample_id})
     called = []
-    service.perception.review = lambda candidate, criteria, reference_path=None: called.append(
-        (reference_path, criteria)) or {'status': 'pass'}
+    service.perception.listen = lambda path, question: called.append((path, question)) or {'answer': 'louder speech'}
     service.project.update_clip(service.project.clips()[0].clip_id, gain=2)
     render = service.call('mixing_render', {})
-    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
-    assert called == [(service.project.sample(service.context.state['baseline_sample_id']).file_path, 'Make louder')]
+    service.call('omni_compare', {'question': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
+    assert called == [(render['path'], 'Make louder'), (service.project.sample(service.context.state['baseline_sample_id']).file_path, 'Make louder')]

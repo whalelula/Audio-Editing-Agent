@@ -68,7 +68,7 @@ class OmniLens:
 
         def covered(duration):
             if not intervals:
-                fallback = 0 if result.get('status') == 'judge_error' else duration
+                fallback = duration
                 return min(duration, max(0, result.get('coverage_seconds', fallback)))
             total, right = 0.0, 0.0
             for start, end in sorted(intervals):
@@ -101,10 +101,17 @@ class OmniLens:
         if not question.strip():
             raise ValueError('A nonempty listening question is required')
         region = self._region(sample_id, render_id, start_seconds, end_seconds)
+        return self._listen_region(region, question)
+
+    def _listen_region(self, region, question, label=None):
         prompt = question + (region.note() if not region.full else '')
         with region.materialize() as path:
             result = self.perception.listen(path, prompt)
-        record = self._located(result, region) | region.identity | {'question': question, 'observation_id': new_id('observation')}
+        record = self._located(result, region) | region.identity | {'question': question, 'kind': 'listening',
+            'uncertainty': result.get('uncertainty', 'Model estimates; uncertainty may be described in the answer.'),
+            'observation_id': new_id('observation')}
+        if label is not None:
+            record['label'] = label
         self.service.context.record_observation(record)
         return copy.deepcopy(record)
 
@@ -126,28 +133,25 @@ class OmniLens:
         result.setdefault('observed', region.observed)
         return result
 
-    def review(self, criteria, sample_id=None, render_id=None,
-               reference_sample_id=None, reference_render_id=None, start_seconds=None, end_seconds=None,
-               reference_start_seconds=None, reference_end_seconds=None):
-        if not criteria.strip():
-            raise ValueError('Review requires nonempty criteria')
+    def compare(self, question, sample_id=None, render_id=None,
+                reference_sample_id=None, reference_render_id=None, start_seconds=None, end_seconds=None,
+                reference_start_seconds=None, reference_end_seconds=None):
+        if not question.strip():
+            raise ValueError('A nonempty neutral observation question is required')
         region = self._region(sample_id, render_id, start_seconds, end_seconds)
         reference = self._reference(reference_sample_id, reference_render_id,
                                     reference_start_seconds, reference_end_seconds)
-        reference_id = {'reference_' + k: v for k, v in reference.identity.items()} if reference else {}
-        ranged = not region.full or (reference is not None and not reference.full)
-        prompt = criteria + (region.note() + (reference.note('reference') if reference else '') if ranged else '')
-        with ExitStack() as stack:
-            path = stack.enter_context(region.materialize())
-            ref_path = stack.enter_context(reference.materialize()) if reference else None
-            verdict = self.perception.review(path, prompt, reference_path=ref_path)
-        if verdict.get('status') not in {'pass', 'fail', 'uncertain', 'judge_error'}:
-            verdict = {'status': 'judge_error', 'evidence': ['Invalid judge response']}
-        record = self._located(verdict, region, reference) | region.identity | reference_id | {
-            'criteria': criteria, 'review_id': new_id('review'),
-            'turn_id': self.service.context.state.get('turn_id'),
-        }
-        self.service.context.record_review(record)
+        if reference is None:
+            raise ValueError('Comparison requires both A and B audio identities')
+        records = []
+        for label, selected in [('A', region), ('B', reference)]:
+            record = self._listen_region(selected, question, label)
+            records.append(record)
+        record = {'observation_id': new_id('observation'), 'kind': 'comparison', 'question': question,
+                  'observation_ids': [item['observation_id'] for item in records],
+                  'observations': records,
+                  'semantics': 'Independent audio observations; DSH explains any comparison and conclusion.'}
+        self.service.context.record_observation(record)
         return copy.deepcopy(record)
 
     def measure(self, sample_id=None, render_id=None, start_seconds=None, end_seconds=None,

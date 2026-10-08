@@ -1,7 +1,6 @@
-"""Single-audio text/JSON transports; no project state or provider fallback."""
+"""Single-audio text transports; no project state or provider fallback."""
 from __future__ import annotations
 import base64
-import json
 import os
 from pathlib import Path
 import threading
@@ -17,7 +16,7 @@ _ENV_LOCK=threading.RLock()
 
 
 class CloudTransport:
-    """Keep the official plugin's media, temperature, retries and JSON repair."""
+    """Keep the official plugin's media, temperature and retries."""
     def __init__(self,config):self.config=config
 
     def credentials(self):
@@ -51,12 +50,6 @@ class CloudTransport:
             raise PerceptionError(redact_secrets(text or 'Official Qwen plugin returned no text',{'qwen':self.config}))
         return text
 
-    def json(self,path,prompt):
-        from shared.api_omni import call_omni_json,omni_audio_part
-        with self.settings():
-            return call_omni_json(**self.credentials(),messages=[{'role':'user','content':[
-                omni_audio_part(str(path)),{'type':'text','text':prompt}]}],
-                max_tokens=self.config['max_tokens'],temperature=0.0,max_retries=self.config['max_retries'])
 
 
 class RemoteTransport:
@@ -95,17 +88,6 @@ class RemoteTransport:
             {'type':'audio_url','audio_url':{'url':'data:audio/wav;base64,'+data}}]}],temperature)
 
     def text(self,path,prompt):return self._audio_request(path,prompt,.7)
-
-    def json(self,path,prompt):
-        # Network and truncation errors never start a repair or another audio request.
-        text=self._audio_request(path,prompt,0.0)
-        from shared.api_omni import extract_json
-        try:return extract_json(text)
-        except ValueError:
-            fixed=self._request([
-                {'role':'system','content':'You fix malformed JSON. Output ONLY valid JSON, preserving the original semantics. Do not add missing information.'},
-                {'role':'user','content':'Fix this into valid JSON, output JSON only:\n'+text}],0.0)
-            return extract_json(fixed)
 
     def check_connection(self):
         try:

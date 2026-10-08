@@ -23,7 +23,7 @@ class TurnContext:
         directory = Path(project_root).resolve() / 'turns' / turn_id
         context = cls(directory, dict(turn_id=turn_id, instruction=instruction,
             output_dir=str(directory), baseline_sample_id=None, engine_attempts={},
-            reviews=[], renders=[], observations=[], transcripts={}, status='pending', tool_calls=0))
+            renders=[], observations=[], transcripts={}, status='pending', tool_calls=0))
         context.save()
         return context
 
@@ -112,10 +112,17 @@ class TurnContext:
             self.state['observations'].append(copy.deepcopy(record))
             self.save('listened', record)
 
-    def record_review(self, record):
-        with self.lock:
-            self.state['reviews'].append(copy.deepcopy(record))
-            self.save('reviewed', record)
+    def available_observations(self):
+        """Registered evidence across durable turns, with active in-memory state authoritative."""
+        records = {}
+        for path in sorted(self.directory.parent.glob('turn_*/context.json')):
+            if path.parent == self.directory or not path.resolve().is_relative_to(self.directory.parent.resolve()):
+                continue
+            for record in json.loads(path.read_text()).get('observations', []):
+                records[record['observation_id']] = copy.deepcopy(record)
+        for record in self.state['observations']:
+            records[record['observation_id']] = copy.deepcopy(record)
+        return list(records.values())
 
     def record_render(self, record):
         with self.lock:

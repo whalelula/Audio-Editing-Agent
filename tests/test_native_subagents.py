@@ -100,28 +100,27 @@ def test_worker_can_create_candidate_without_changing_playback(native):
     native.service.config.update(native.config)
     before = native.service.project.snapshot()['playlist']
     worker_calls = []
+
     def respond(body):
         if is_worker(body):
             names = {t['function']['name'] for t in body['tools']}
-            assert {'AuK-edit-tool', 'AuK-generate-tool', 'sam-separation-tool', 'omni_review'} <= names
-            assert not any(name.startswith(('StableAudio', 'ACEStep')) for name in names)
+            assert {'AuK-edit-tool', 'AuK-generate-tool', 'sam-separation-tool', 'omni_compare'} <= names
+            assert not any((name.startswith(('StableAudio', 'ACEStep')) for name in names))
             worker_calls.append(body)
             if len(worker_calls) == 1:
-                return ('AuK-edit-tool', {'sample_id': native.service.project.original_sample_id,
-                                         'instruction': 'Say goodbye'})
-            assert any(m['role'] == 'tool' and 'sample_id' in str(m['content']) for m in body['messages'])
+                return ('AuK-edit-tool', {'sample_id': native.service.project.original_sample_id, 'instruction': 'Say goodbye'})
+            assert any((m['role'] == 'tool' and 'sample_id' in str(m['content']) for m in body['messages']))
             return 'Candidate prepared; verification still required.'
-        if any(m['role'] == 'tool' for m in body['messages']):
+        if any((m['role'] == 'tool' for m in body['messages'])):
             return 'Candidate retained without adoption.'
         return ('subagent', {'description': 'Prepare speech candidate', 'prompt': 'Edit the supplied speech asset'})
     native.script[:] = [respond]
     result = run_dsh('Prepare candidate', native.workspace, native.endpoint, 'fixture-token', native.config)
-    assert result.returncode == 0, result.stderr+result.stdout
+    assert result.returncode == 0, result.stderr + result.stdout
     assert len(worker_calls) == 2
     assert len(native.service.project.state['assets']) == 2
     assert native.service.project.state['playlist'] == before
-    assert native.service.context.state['engine_attempts'] == {
-        'auk:' + native.service.project.original_sample_id: 1}
+    assert native.service.context.state['engine_attempts'] == {'auk:' + native.service.project.original_sample_id: 1}
 
 
 def test_worker_cancellation_settles_before_next_turn_and_events_identify_worker(native):

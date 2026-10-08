@@ -18,7 +18,7 @@ from messages_fixture import readable, response_bytes
 
 
 @pytest.mark.parametrize('entrypoint', ['cli', 'chat'])
-@pytest.mark.parametrize('enabled', [['sam', 'auk', 'stable_audio', 'ace_step'], ['ace_step']])
+@pytest.mark.parametrize('enabled', [['sam', 'auk', 'stable_audio', 'ace_step'], ['ace_step'], ['muscriptor', 'moss_music']])
 @pytest.mark.parametrize('with_beats', [False, True])
 def test_system_guidance_and_tool_contracts_reach_first_request(
         tmp_path, monkeypatch, service, entrypoint, enabled, with_beats):

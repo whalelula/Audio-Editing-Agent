@@ -1,6 +1,6 @@
 {
   "playing_inspect": {
-    "description": "Inspect immutable assets, playlist.clips with computed playback durations, output format and project render limits. Does not return turn reviews, budgets or operation history.",
+    "description": "Inspect immutable assets, playlist.clips with computed playback durations, output format and project render limits. Does not return turn observations, budgets or operation history.",
     "parameter_descriptions": {}
   },
   "playing_add": {

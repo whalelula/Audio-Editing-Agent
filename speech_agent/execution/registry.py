@@ -1,6 +1,7 @@
 """Executable audio tool contracts; editable language lives in resources/prompts/plugins/."""
 
 from dataclasses import dataclass
+from speech_agent.models.muscriptor.contracts import INSTRUMENTS
 
 
 @dataclass(frozen=True)
@@ -258,16 +259,6 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
                                   'render_id': {'type': 'string', 'minLength': 1}},
                    'required': [],
                    'additionalProperties': False}},
- {'name': 'omni_review', 'handler': '_omni_review', 'model': None,
-  'plugin': 'omni-lens',
-  'input_schema': {'type': 'object',
-                   'properties': {'sample_id': {'type': 'string', 'minLength': 1},
-                                  'render_id': {'type': 'string', 'minLength': 1},
-                                  'criteria': {'type': 'string', 'minLength': 1},
-                                  'reference_sample_id': {'type': 'string', 'minLength': 1},
-                                  'reference_render_id': {'type': 'string', 'minLength': 1}},
-                   'required': ['criteria'],
-                   'additionalProperties': False}},
  {'name': 'mixing_render', 'handler': '_mixing_render', 'model': None,
   'plugin': 'playing',
   'input_schema': {'type': 'object', 'properties': {}, 'required': [], 'additionalProperties': False}},
@@ -291,10 +282,8 @@ _OBSERVATION_RANGE = {
 }
 _REFERENCE_RANGE = {'reference_' + key: value for key, value in _OBSERVATION_RANGE.items()}
 for _definition in _DEFINITIONS:
-    if _definition['name'] in {'omni_listen', 'omni_transcribe', 'omni_review'}:
+    if _definition['name'] in {'omni_listen', 'omni_transcribe'}:
         _definition['input_schema']['properties'].update(_OBSERVATION_RANGE)
-    if _definition['name'] == 'omni_review':
-        _definition['input_schema']['properties'].update(_REFERENCE_RANGE)
 
 _AUDIO_IDENTITY = {'sample_id': {'type': 'string', 'minLength': 1},
                    'render_id': {'type': 'string', 'minLength': 1}}
@@ -308,6 +297,49 @@ _DEFINITIONS.extend([
      'input_schema': {'type': 'object', 'properties': _AUDIO_IDENTITY,
                       'required': [], 'additionalProperties': False}},
 ])
+
+
+def _tool(name, plugin, properties, required=(), model=None):
+    return {'name': name, 'handler': '_' + name, 'model': model, 'plugin': plugin,
+            'input_schema': {'type': 'object', 'properties': properties,
+                             'required': list(required), 'additionalProperties': False}}
+
+_SOURCE = {**_AUDIO_IDENTITY, **_OBSERVATION_RANGE}
+_PAIR = {**_SOURCE, **_REFERENCE_RANGE,
+         **{'reference_' + key: value for key, value in _AUDIO_IDENTITY.items()}}
+_QUESTION = {'question': {'type': 'string', 'minLength': 1}}
+_DEFINITIONS.extend([
+    _tool('omni_compare', 'omni-lens', {**_PAIR, **_QUESTION}, ['question']),
+    _tool('omni_music_transcribe', 'omni-lens', {**_SOURCE, 'instruments': {
+        'type': 'array', 'items': {'type': 'string', 'enum': list(INSTRUMENTS)}, 'minItems': 1, 'uniqueItems': True}},
+        model='muscriptor'),
+    _tool('omni_music_analyze', 'omni-lens', {**_PAIR, **_QUESTION}, ['question'], model='moss_music'),
+    _tool('dsp_midi_summary', 'dsp', {'midi_id': {'type': 'string', 'minLength': 1}}, ['midi_id']),
+    _tool('dsp_midi_query', 'dsp', {'midi_id': {'type': 'string', 'minLength': 1},
+        **_OBSERVATION_RANGE, 'offset': {'type': 'integer', 'minimum': 0},
+        'limit': {'type': 'integer', 'minimum': 1, 'maximum': 500}}, ['midi_id']),
+    _tool('dsp_midi_compare', 'dsp', {
+        'candidate_midi_id': {'type': 'string', 'minLength': 1},
+        'reference_midi_id': {'type': 'string', 'minLength': 1},
+        **{name: {'type': 'number', 'minimum': 0} for name in
+           ('onset_tolerance', 'offset_tolerance', 'offset_ratio')}},
+        ['candidate_midi_id', 'reference_midi_id']),
+    _tool('dsp_transients', 'dsp', {**_SOURCE,
+        'merge_seconds': {'type': 'number', 'exclusiveMinimum': 0}}),
+    _tool('dsp_envelope', 'dsp', {**_SOURCE, 'candidate_times': {
+        'type': 'array', 'items': {'type': 'number', 'minimum': 0}, 'uniqueItems': True, 'maxItems': 500}}),
+])
+for _definition in _DEFINITIONS:
+    if _definition['name'] in {'omni_compare', 'omni_music_transcribe', 'omni_music_analyze',
+                               'dsp_transients', 'dsp_envelope'}:
+        _definition['input_schema']['allOf'] = [{'oneOf': [
+            {'required': ['sample_id']}, {'required': ['render_id']}]}]
+    if _definition['name'] == 'omni_compare':
+        _definition['input_schema']['allOf'].append({'oneOf': [
+            {'required': ['reference_sample_id']}, {'required': ['reference_render_id']}]})
+    if _definition['name'] == 'workflow_finish':
+        _definition['input_schema']['properties']['evidence_ids'] = {
+            'type': 'array', 'items': {'type': 'string', 'minLength': 1}, 'uniqueItems': True, 'maxItems': 100}
 
 TOOLS = {item['name']: ToolSpec(item['name'], item['plugin'], item['input_schema'],
                                      item['handler'], item['model']) for item in _DEFINITIONS}

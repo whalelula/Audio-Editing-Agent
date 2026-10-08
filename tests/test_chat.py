@@ -40,20 +40,27 @@ def test_chat_creates_lists_and_requires_confirmation_to_delete(tmp_path):
     assert session_id in output.getvalue()
 
 
-def test_two_completed_turns_keep_edits_despite_optional_review_and_resume(tmp_path, monkeypatch):
+def test_two_completed_turns_keep_edits_with_optional_observations_and_resume(tmp_path, monkeypatch):
     import speech_agent.interfaces.chat as chat
     from speech_agent.execution.tools import ToolExecutor
     source = tmp_path / 'source.wav'
-    sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
+    sf.write(source, np.ones(2400) * 0.1, 24000, subtype='FLOAT')
     store = SessionStore(tmp_path / 'sessions')
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
-    judge = Perception()
+    observer = Perception()
+
     def service_factory(project, config, *, context):
-        return ToolExecutor(project, config, engines=Engines(), perception=judge, context=context)
+        return ToolExecutor(project, config, engines=Engines(), perception=observer, context=context)
+
     class Conversation(IdleConversation):
-        def __init__(self, **kwargs): pass
-        def start(self): pass
+
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
         def run(self, task, on_event=None):
             facts = json.loads(task)
             assert facts['instruction'] in {'Double the volume', 'Double it again'}
@@ -61,18 +68,17 @@ def test_two_completed_turns_keep_edits_despite_optional_review_and_resume(tmp_p
             clip = service.project.clips()[0]
             service.call('playing_update', {'clip_id': clip.clip_id, 'properties': {'gain': clip.gain * 2}})
             render = service.call('mixing_render', {})
-            service.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content','render_id': render['render_id']})
+            service.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
             service.call('workflow_finish', {'render_id': render['render_id']})
             return {'returncode': 0, 'final_response': 'done'}
-        def close(self): pass
-    with active_session(store, session_id, {}, conversation_factory=Conversation,
-                            service_factory=service_factory) as active:
+
+        def close(self):
+            pass
+    with active_session(store, session_id, {}, conversation_factory=Conversation, service_factory=service_factory) as active:
         first = active.execute('Double the volume')
-        judge.status = 'fail'
         second = active.execute('Double it again')
         assert first['committed'] and second['committed']
         assert not list(store.path(session_id).glob('*seed*.json'))
-        assert second['review']['status'] == 'fail'
         assert active.project.clips()[0].gain == 4
         assert first['output_path'] != second['output_path']
     with active_session(store, session_id, {}) as resumed:
@@ -234,40 +240,47 @@ def test_finalization_or_worker_close_failure_restores_playback(tmp_path, monkey
     import speech_agent.interfaces.chat as chat
     from speech_agent.execution.tools import ToolExecutor
     source = tmp_path / 'source.wav'
-    sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
+    sf.write(source, np.ones(2400) * 0.1, 24000, subtype='FLOAT')
     store = SessionStore(tmp_path / 'sessions')
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
 
     class BrokenEngines(Engines):
+
         def close(self):
             if failure == 'close':
                 raise RuntimeError('worker close failed')
 
     class BrokenService(ToolExecutor):
+
         def finalize_after_agent(self, error=None, *, stage='agent'):
             if failure == 'finalize':
                 raise RuntimeError('finalize failed')
             return super().finalize_after_agent(error, stage=stage)
 
     class Conversation(IdleConversation):
-        def __init__(self, **kwargs): pass
-        def start(self): pass
+
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
         def run(self, task, on_event=None):
             service = active.proxy.current
             clip = service.project.clips()[0]
             service.call('playing_update', {'clip_id': clip.clip_id, 'properties': {'gain': 2}})
             render = service.call('mixing_render', {})
-            service.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content','render_id': render['render_id']})
+            service.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
             service.call('workflow_finish', {'render_id': render['render_id']})
             return {'returncode': 0, 'final_response': 'done'}
-        def close(self): pass
+
+        def close(self):
+            pass
 
     def make_service(project, config, *, context):
         return BrokenService(project, config, engines=BrokenEngines(), perception=Perception(), context=context)
-
-    with active_session(store, session_id, {}, conversation_factory=Conversation,
-                            service_factory=make_service) as active:
+    with active_session(store, session_id, {}, conversation_factory=Conversation, service_factory=make_service) as active:
         report = active.execute('Make louder')
         assert report['status'] == 'agent_error'
         assert report['committed'] is False
@@ -280,27 +293,35 @@ def test_dead_native_connection_is_recreated_on_next_request(tmp_path, monkeypat
     from speech_agent.execution.tools import ToolExecutor
     store = SessionStore(tmp_path / 'sessions')
     source = tmp_path / 'input.wav'
-    sf.write(source, np.ones(2400) * .1, 24000)
+    sf.write(source, np.ones(2400) * 0.1, 24000)
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
     created = []
+
     class Conversation(IdleConversation):
-        def __init__(self, **kw): created.append(self)
-        def start(self): pass
+
+        def __init__(self, **kw):
+            created.append(self)
+
+        def start(self):
+            pass
+
         def run(self, task, on_event=None):
             if self is created[0]:
                 raise RuntimeError('process exited')
             service = active.proxy.current
             result = service.call('mixing_render', {})
-            service.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content','render_id': result['render_id']})
+            service.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': result['render_id']})
             service.call('workflow_finish', {'render_id': result['render_id']})
             return {'returncode': 0, 'final_response': 'done'}
+
         def cancel(self):
             from speech_agent.dsh.conversation import ConversationError
             raise ConversationError('pipe closed')
-        def close(self): pass
-    with active_session(store, session_id, {}, conversation_factory=Conversation,
-            service_factory=lambda p, c, *, context: ToolExecutor(p, c, engines=Engines(), perception=Perception(), context=context)) as active:
+
+        def close(self):
+            pass
+    with active_session(store, session_id, {}, conversation_factory=Conversation, service_factory=lambda p, c, *, context: ToolExecutor(p, c, engines=Engines(), perception=Perception(), context=context)) as active:
         assert active.execute('first')['status'] == 'agent_error'
         assert active.execute('second')['status'] == 'completed'
         assert len(created) == 2

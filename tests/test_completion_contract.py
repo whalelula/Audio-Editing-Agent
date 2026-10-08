@@ -11,18 +11,17 @@ def test_finish_completes_without_listening_or_review(service):
     render = service.call('mixing_render', {})
     report = service.call('workflow_finish', {'render_id': render['render_id']})
     assert report['status'] == 'completed'
-    assert report['review'] is None
     assert Path(report['output_path']).is_file()
     assert service.finalize_after_agent() == report
 
 
-def test_negative_review_does_not_replace_export_status(service):
-    service.perception.status = 'fail'
+def test_explicit_evidence_supports_completion_report(service):
     render = service.call('mixing_render', {})
-    service.call('omni_review', {'criteria': 'Fulfill the requested change and preserve protected content', 'render_id': render['render_id']})
-    report = service.call('workflow_finish', {'render_id': render['render_id']})
+    evidence = service.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
+    report = service.call('workflow_finish', {'render_id': render['render_id'], 'evidence_ids': [evidence['observation_id']]})
     assert report['status'] == 'completed'
-    assert report['review']['status'] == 'fail'
+    assert report['evidence'][0]['answer'] == 'one speaker'
+    assert 'review' not in report
 
 
 @pytest.mark.parametrize('rendered', [False, True])

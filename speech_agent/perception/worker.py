@@ -18,7 +18,7 @@ def main():
         try:
             request = json.loads(line)
             operation = request.get('op')
-            if operation not in {'listen', 'review', 'transcribe'}:
+            if operation not in {'listen', 'transcribe'}:
                 raise ValueError('Unsupported Qwen operation')
             if client is None:
                 from speech_agent.perception.qwen import QwenPerception

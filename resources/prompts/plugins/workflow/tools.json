@@ -1,6 +1,6 @@
 {
   "workflow_finish": {
-    "description": "Explicitly complete the current task with a summary and optional current render_id. Does not render, listen, review, or judge quality. Analysis and no-op tasks can finish without exporting. If supplied, the render must match the current Playlist.",
+    "description": "Finish explicitly with a concise conclusion and optional registered evidence_ids. Render is optional for analysis-only tasks. Conclusions belong to DSH; observations do not impose an automatic quality gate.",
     "parameter_descriptions": {}
   },
   "workflow_stop": {

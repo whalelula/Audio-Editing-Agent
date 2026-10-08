@@ -46,48 +46,13 @@ def test_listen_preserves_audio_and_rejects_official_error(tmp_path, monkeypatch
         p.QwenPerception(fake_config()).listen(source, 'Describe the sounds')
 
 
-def test_judge_covers_long_audio_losslessly_and_propagates_failure(tmp_path, monkeypatch):
-    p = perception()
-    original = audio(tmp_path, seconds=3, value=0.25)
-    candidate = audio(tmp_path, 'candidate.wav', seconds=4, value=1.25)
-    payloads = []
-    def call(**kwargs):
-        content = kwargs['messages'][-1]['content']
-        encoded = content[0]['input_audio']['data'].split(',')[-1]
-        raw = base64.b64decode(encoded)
-        samples, sr = sf.read(io.BytesIO(raw))
-        payloads.append((samples, sr, len(raw), content[-1]['text']))
-        return {'status': 'fail' if len(payloads) == 2 else 'pass', 'instruction_satisfied': len(payloads) != 2,
-                'unintended_changes': [], 'evidence': ['too loud'] if len(payloads)==2 else [],
-                'suggested_correction': 'reduce gain' if len(payloads)==2 else None}
-    monkeypatch.setattr('shared.api_omni.call_omni_json', call)
-    result = p.QwenPerception(fake_config(max_inline_bytes=100000, window_seconds=1)).review(candidate, 'Edit one word', reference_path=original)
-    assert result['status'] == 'fail'
-    assert result['coverage_seconds'] == 4
-    assert len(payloads) == 4
-    assert all(size <= 100000 for _, _, size, _ in payloads)
-    assert all(samples.max() == 1.25 for samples, _, _, _ in payloads)
-    assert result['suggested_correction'] == 'reduce gain'
-    assert 'A' in payloads[0][3] and 'B' in payloads[0][3]
-
-
-def test_judge_uncertain_and_malformed_never_become_pass(tmp_path, monkeypatch):
-    p = perception()
-    source = audio(tmp_path)
-    monkeypatch.setattr('shared.api_omni.call_omni_json', lambda **kwargs: {'status': 'uncertain', 'instruction_satisfied': None, 'evidence':['cannot tell'], 'unintended_changes': [], 'suggested_correction':None})
-    assert p.QwenPerception(fake_config()).review(source, 'change word', reference_path=source)['status'] == 'uncertain'
-    monkeypatch.setattr('shared.api_omni.call_omni_json', lambda **kwargs: {'status': 'pass'})
-    assert p.QwenPerception(fake_config()).review(source, 'change word', reference_path=source)['status'] == 'judge_error'
-
-
-def test_missing_credentials_clear_error_and_judge_error(tmp_path, monkeypatch):
+def test_missing_credentials_raise_clear_error(tmp_path, monkeypatch):
     p = perception()
     source = audio(tmp_path)
     monkeypatch.delenv('DASHSCOPE_API_KEY', raising=False)
-    client = p.QwenPerception({'provider':'cloud'})
+    client = p.QwenPerception({'provider': 'cloud'})
     with pytest.raises(p.PerceptionError, match='DASHSCOPE_API_KEY'):
         client.listen(source, 'Describe the sounds')
-    assert client.review(source, 'same', reference_path=source)['status'] == 'judge_error'
 
 
 def test_transcription_has_no_analysis_or_timestamp_wrapper(tmp_path, monkeypatch):
@@ -114,60 +79,16 @@ def test_official_media_preparation_preserves_float_wav_without_transcoding(tmp_
     assert np.all(observed[0][0] == 1.25)
 
 
-def test_judge_secret_is_redacted_on_network_error(tmp_path, monkeypatch):
-    p = perception()
-    source = audio(tmp_path)
-    def network(**kwargs):
-        raise RuntimeError('failed request key=test-key')
-    monkeypatch.setattr('shared.api_omni.call_omni_json', network)
-    result = p.QwenPerception(fake_config()).review(source, 'same', reference_path=source)
-    assert result['status'] == 'judge_error'
-    assert 'test-key' not in json.dumps(result)
-    assert '[REDACTED]' in result['evidence'][0]
-
-
-def test_judge_provides_measured_gain_evidence_for_exact_dsp_requests(tmp_path, monkeypatch):
-    p = perception()
-    source = audio(tmp_path, value=0.5)
-    candidate = audio(tmp_path, 'half.wav', value=0.25)
-    prompts = []
-    def network(**kwargs):
-        prompts.append(kwargs['messages'][0]['content'][-1]['text'])
-        return {'status':'pass', 'instruction_satisfied':True, 'unintended_changes':[], 'evidence':[], 'suggested_correction':None}
-    monkeypatch.setattr('shared.api_omni.call_omni_json', network)
-    result = p.QwenPerception(fake_config()).review(candidate, 'Reduce amplitude by half', reference_path=source)
-    assert result['status'] == 'pass'
-    measurements = result['windows'][0]['measurements']
-    assert measurements['aligned_gain_estimate'] == pytest.approx(0.5)
-    assert measurements['gain_fit_residual_rms'] == pytest.approx(0)
-    assert measurements['original_rms'] == pytest.approx(0.5)
-    assert measurements['candidate_rms'] == pytest.approx(0.25)
-    assert 'aligned_gain_estimate' in prompts[0]
-
-
-def test_different_durations_do_not_claim_uniform_gain(tmp_path, monkeypatch):
-    p = perception()
-    source = audio(tmp_path, seconds=1, value=0.5)
-    candidate = audio(tmp_path, 'long.wav', seconds=2, value=0.25)
-    monkeypatch.setattr('shared.api_omni.call_omni_json', lambda **kwargs: {
-        'status':'uncertain', 'instruction_satisfied':None, 'unintended_changes':[], 'evidence':[], 'suggested_correction':None})
-    result = p.QwenPerception(fake_config(window_seconds=1)).review(candidate, 'Reduce amplitude by half', reference_path=source)
-    assert result['measurements']['aligned_gain_estimate'] is None
-    assert result['measurements']['original_duration'] == 1
-    assert result['measurements']['candidate_duration'] == 2
-    assert all(w['measurements']['aligned_gain_estimate'] is None for w in result['windows'])
-
-
 def test_nonfinite_audio_never_reaches_network(tmp_path, monkeypatch):
     p = perception()
     source = tmp_path / 'nan.wav'
-    sf.write(source, np.array([0.1, np.nan, np.inf],dtype=np.float32), 8000, subtype='FLOAT')
+    sf.write(source, np.array([0.1, np.nan, np.inf], dtype=np.float32), 8000, subtype='FLOAT')
+
     def forbidden(**kwargs):
         pytest.fail('Nonfinite input reached the network')
-    monkeypatch.setattr('shared.api_omni.call_omni_json', forbidden)
-    result = p.QwenPerception(fake_config()).review(source, 'same', reference_path=source)
-    assert result['status'] == 'judge_error'
-    assert 'finite' in result['evidence'][0]
+    monkeypatch.setattr('qwen_mm_plugins_api.omni.perceive_media.handle', forbidden)
+    with pytest.raises(p.PerceptionError, match='finite'):
+        p.QwenPerception(fake_config()).listen(source, 'Describe audio')
 
 
 def test_inline_credential_is_not_an_alternative_configuration():

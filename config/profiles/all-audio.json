@@ -46,7 +46,12 @@
     "dsp": {
       "enabled": true,
       "tools": [
-        "dsp_apply"
+        "dsp_apply",
+        "dsp_midi_summary",
+        "dsp_midi_query",
+        "dsp_midi_compare",
+        "dsp_transients",
+        "dsp_envelope"
       ]
     },
     "playing": {
@@ -65,9 +70,11 @@
       "tools": [
         "omni_listen",
         "omni_transcribe",
-        "omni_review",
+        "omni_compare",
         "omni_measure",
-        "omni_beats"
+        "omni_beats",
+        "omni_music_transcribe",
+        "omni_music_analyze"
       ]
     },
     "workflow": {

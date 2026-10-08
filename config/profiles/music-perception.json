@@ -1,0 +1,57 @@
+{
+  "model_services": {
+    "enabled": [
+      "muscriptor",
+      "moss_music"
+    ]
+  },
+  "skills": {
+    "core": "using-sound-editing-superpowers",
+    "directories": [
+      "../../skills/sound_editing_superpowers"
+    ]
+  },
+  "plugins": {
+    "separation": {
+      "enabled": false
+    },
+    "editing": {
+      "enabled": false
+    },
+    "generation": {
+      "enabled": false
+    },
+    "omni-lens": {
+      "enabled": true,
+      "tools": [
+        "omni_music_transcribe",
+        "omni_music_analyze",
+        "omni_measure"
+      ]
+    },
+    "dsp": {
+      "enabled": true,
+      "tools": [
+        "dsp_midi_summary",
+        "dsp_midi_query",
+        "dsp_midi_compare",
+        "dsp_transients",
+        "dsp_envelope"
+      ]
+    },
+    "playing": {
+      "enabled": true,
+      "tools": [
+        "playing_inspect",
+        "mixing_render"
+      ]
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ]
+    }
+  }
+}

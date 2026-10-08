@@ -105,15 +105,14 @@ def test_failed_turn_restores_whole_playlist_including_format_and_empty_length(t
     assert project.render().shape == (7200, 1)
 
 
-@pytest.mark.parametrize('property,value', [('sample_rate', 48000), ('channels', 2), ('empty_duration', .2)])
+@pytest.mark.parametrize('property,value', [('sample_rate', 48000), ('channels', 2), ('empty_duration', 0.2)])
 def test_completion_is_invalidated_by_playlist_settings(service, property, value):
     if property == 'empty_duration':
         service.project.remove_clip(service.project.clips()[0].clip_id)
     previous = call(service, 'mixing_render')
-    call(service, 'omni_review', criteria='Fulfill the requested change and preserve protected content', render_id=previous['render_id'])
+    call(service, 'omni_listen', question='Describe audible speech, music and any artifacts', render_id=previous['render_id'])
     service.project.state['playlist'][property] = value
-    assert call(service, 'omni_review', criteria='Assess this historical render',
-                render_id=previous['render_id'])['status'] == 'pass'
+    assert call(service, 'omni_listen', question='Assess this historical render', render_id=previous['render_id'])['answer'] == 'one speaker'
     with pytest.raises(ValueError, match='stale'):
         call(service, 'workflow_finish', render_id=previous['render_id'])
     current = call(service, 'mixing_render')

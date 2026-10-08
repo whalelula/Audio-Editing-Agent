@@ -89,7 +89,16 @@ def preflight(config):
 
 
 def doctor(config):
-    credentials=load_credentials(config)
+    from speech_agent.execution.catalogue import selected_tools, required_engines
+    tools = set(selected_tools(config))
+    qwen_needed = bool(tools & {'omni_listen', 'omni_transcribe', 'omni_compare',
+                               'AuK-edit-tool', 'AuK-generate-tool'})
+    credential_config = {'dsh': config.get('dsh', {})}
+    if set(required_engines(config)) & {'auk', 'stable_audio', 'ace_step'}:
+        credential_config['deepseek'] = config.get('deepseek', {})
+    if qwen_needed:
+        credential_config['qwen'] = config.get('qwen', {})
+    credentials=load_credentials(credential_config)
     checks=[]
     def check(name,ok,detail): checks.append({'name':name,'ok':bool(ok),'detail':str(detail)})
     runtime=python_environment(config)
@@ -126,7 +135,7 @@ def doctor(config):
         except importlib.metadata.PackageNotFoundError: version=None
         check(package,version,version or 'not installed')
     for name,present in credentials.items():check(f'{name}.credentials',present,'configured' if present else 'missing')
-    if resolve_qwen(config.get('qwen',{}))['provider']=='remote':
+    if qwen_needed and resolve_qwen(config.get('qwen',{}))['provider']=='remote':
         try:
             details=check_qwen_connection(config.get('qwen',{}))
             check('qwen.remote',True,json.dumps(details))

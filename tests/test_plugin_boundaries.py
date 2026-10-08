@@ -11,15 +11,15 @@ V1=Path(__file__).resolve().parents[1]
 
 
 def test_audio_and_workflow_plugins_have_disjoint_tool_ownership():
-    groups={name:{t['name'] for t in TOOLS if t['plugin']==name} for name in {t['plugin'] for t in TOOLS}}
-    assert set(groups)=={'separation','editing','generation','dsp','playing','omni-lens','workflow'}
-    assert groups['separation']=={'sam-separation-tool','ACEStep-separate-tool'}
-    assert groups['editing']=={'AuK-edit-tool','StableAudio-edit-tool','ACEStep-edit-tool'}
-    assert groups['generation']=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool'}
-    assert groups['playing']=={'playing_inspect','playing_add','playing_update','playing_remove','playing_replace','mixing_render'}
-    assert groups['workflow']=={'workflow_finish','workflow_stop'}
-    assert groups['dsp']=={'dsp_apply'}
-    assert len(CATALOG)==len(TOOLS)
+    groups = {name: {t['name'] for t in TOOLS if t['plugin'] == name} for name in {t['plugin'] for t in TOOLS}}
+    assert set(groups) == {'separation', 'editing', 'generation', 'dsp', 'playing', 'omni-lens', 'workflow'}
+    assert groups['separation'] == {'sam-separation-tool', 'ACEStep-separate-tool'}
+    assert groups['editing'] == {'AuK-edit-tool', 'StableAudio-edit-tool', 'ACEStep-edit-tool'}
+    assert groups['generation'] == {'AuK-generate-tool', 'StableAudio-generate-tool', 'ACEStep-generate-tool'}
+    assert groups['playing'] == {'playing_inspect', 'playing_add', 'playing_update', 'playing_remove', 'playing_replace', 'mixing_render'}
+    assert groups['workflow'] == {'workflow_finish', 'workflow_stop'}
+    assert groups['dsp'] == {'dsp_apply','dsp_midi_summary','dsp_midi_query','dsp_midi_compare','dsp_transients','dsp_envelope'}
+    assert len(CATALOG) == len(TOOLS)
 
 
 def test_old_planning_calls_are_rejected_and_playing_updates_playback(service):
@@ -55,12 +55,11 @@ def test_launch_profiles_register_separation_and_playing_before_agent_runs(tmp_p
 def test_separation_pair_can_replace_playback_through_playing(service):
     import numpy as np
     import soundfile as sf
-    source=service.project.original_sample_id
-    result=call(service,'sam-separation-tool',sample_id=source,description='speech')
-    call(service,'playing_replace',clip_id=service.project.clips()[0].clip_id,
-         source_ids=[result['target_id'],result['residual_id']])
-    render=call(service,'mixing_render')
-    audio,_=sf.read(render['path'])
-    np.testing.assert_allclose(audio,.1,atol=1e-7)
-    call(service,'omni_review',criteria='Fulfill the requested change and preserve protected content',render_id=render['render_id'])
-    assert call(service,'workflow_finish',render_id=render['render_id'])['status']=='completed'
+    source = service.project.original_sample_id
+    result = call(service, 'sam-separation-tool', sample_id=source, description='speech')
+    call(service, 'playing_replace', clip_id=service.project.clips()[0].clip_id, source_ids=[result['target_id'], result['residual_id']])
+    render = call(service, 'mixing_render')
+    audio, _ = sf.read(render['path'])
+    np.testing.assert_allclose(audio, 0.1, atol=1e-07)
+    call(service, 'omni_listen', question='Describe audible speech, music and any artifacts', render_id=render['render_id'])
+    assert call(service, 'workflow_finish', render_id=render['render_id'])['status'] == 'completed'

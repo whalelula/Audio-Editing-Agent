@@ -21,20 +21,23 @@ class TaskCompletion:
                 return render
         raise ValueError('Unknown render_id')
 
-    def finish(self, render_id=None, summary='Task completed'):
+    def finish(self, render_id=None, summary='Task completed', evidence_ids=None):
         if not summary.strip():
             raise ValueError('A nonempty completion summary is required')
         render=self._render(render_id) if render_id is not None else None
         if render is not None and render['playlist']!=self.project.state['playlist']:
             raise ValueError('Cannot finalize stale render; render the current playlist')
-        reviews=[r for r in self.context.state['reviews']
-                 if render_id is not None and r.get('render_id')==render_id
-                 and r.get('turn_id')==self.context.state.get('turn_id')]
+        available = {record['observation_id']: record for record in self.context.available_observations()}
+        evidence_ids = evidence_ids or []
+        if any(identity not in available for identity in evidence_ids):
+            raise ValueError('Unknown evidence_ids; use registered observations')
+        from speech_agent.execution.evidence import concise_observation
+        evidence = [concise_observation(available[identity]) for identity in evidence_ids]
         output=self.output_directory/'output.wav' if render is not None else None
         report=dict(status='completed',summary=summary,
                     output_path=str(output) if output else None,render_id=render_id,
                     instruction=self.context.instruction,
-                    review=reviews[-1] if reviews else None,project_path=str(self.project.root/'project.json'))
+                    evidence_ids=list(evidence_ids),evidence=evidence,project_path=str(self.project.root/'project.json'))
         if render is not None:
             report.update(peak=render['peak'],over_full_scale=render['over_full_scale'])
         report_path=self.output_directory/'report.json'

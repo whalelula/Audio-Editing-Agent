@@ -23,7 +23,7 @@ def test_dsp_profile_has_readiness_worker_access_and_no_model_dependency(profile
     assert 'dsp_apply' in tools and required_engines(config) == ()
     assert 'source_id' not in tools['playing_add']['input_schema']['properties']['properties']['properties']
     rows = {row['id']: row for row in build_profile(Path('/sdk'), Path('/plugins'), 'test', config)[0]['insert']}
-    assert rows['speech-dsp']['config']['toolNames'] == ['dsp_apply']
+    assert rows['speech-dsp']['config']['toolNames'] == ['dsp_apply','dsp_midi_summary','dsp_midi_query','dsp_midi_compare','dsp_transients','dsp_envelope']
     for controller in ('session-control', 'tool-subagent', 'tool-subagent_fork'):
         assert 'speechDspReady' in rows[controller]['inject']
     assert 'dsp_apply' in rows['tool-subagent']['config']['toolFilter']['allow']

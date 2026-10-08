@@ -29,22 +29,6 @@ def test_no_export_completion_is_invalidated_by_later_playback_changes(service):
     assert service.finalize_after_agent()['status'] == 'incomplete'
 
 
-def test_review_uses_explicit_criteria_and_reference_without_completion(service):
-    render = service.call('mixing_render', {})
-    observed = []
-    def review(path, criteria, reference_path=None):
-        observed.append((path, criteria, reference_path))
-        return {'status': 'fail', 'evidence': ['Target word unchanged']}
-    service.perception.review = review
-    record = service.call('omni_review', {'render_id': render['render_id'],
-        'criteria': 'Say goodbye; preserve speaker',
-        'reference_sample_id': service.project.original_sample_id})
-    assert observed == [(render['path'], 'Say goodbye; preserve speaker',
-                         service.project.sample(service.project.original_sample_id).file_path)]
-    assert record['status'] == 'fail'
-    assert service.finalize_after_agent()['status'] == 'incomplete'
-
-
 def test_task_completion_does_not_need_playing_plugin(service):
     service.config['plugins'] = {'playing': {'enabled': False}}
     report = service.call('workflow_finish', {'summary': 'No edit needed'})

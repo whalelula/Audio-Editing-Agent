@@ -1,1 +1,1 @@
-Only the main agent completes or stops the whole task. Completion is explicit and independent of audio export and assessment. Follow the active skill for verification and export requirements.
+Only the main agent completes or stops the task. Finish explicitly with a concise conclusion and optional registered evidence_ids. Exported render is optional for analysis-only tasks. Evidence supports the agent conclusion; no observation automatically approves or rejects completion. Follow the active skill for verification and export requirements.

@@ -35,7 +35,7 @@ def test_bounded_interface_sends_operation_and_paths_without_credentials(tmp_pat
         client.listen('audio.wav', 'What is audible?')
 
 
-def test_actual_worker_missing_key_returns_error_and_judge_error(tmp_path, monkeypatch):
+def test_actual_worker_missing_key_raises_error(tmp_path, monkeypatch):
     module = api()
     monkeypatch.delenv('SPEECH_ABSENT_TEST_KEY', raising=False)
     client = module.BoundedQwenPerception({'provider':'cloud','cloud':{'api_key_env':'SPEECH_ABSENT_TEST_KEY'},
@@ -43,42 +43,42 @@ def test_actual_worker_missing_key_returns_error_and_judge_error(tmp_path, monke
     try:
         with pytest.raises(module.PerceptionError, match='SPEECH_ABSENT_TEST_KEY'):
             client.listen('audio.wav', 'What is audible?')
-        verdict=client.review('b.wav', 'same', reference_path='a.wav')
-        assert verdict['status']=='judge_error'
-        assert 'SPEECH_ABSENT_TEST_KEY' in str(verdict['evidence'])
     finally:
         client.close()
     assert client._worker.process is None
 
 
-def test_bounded_judge_deadline_kills_real_process(tmp_path):
+def test_bounded_listen_deadline_kills_real_process(tmp_path):
     module = api()
     script=tmp_path/'slow.py'
     script.write_text('import sys,time\nfor line in sys.stdin:\n time.sleep(30)\n')
     client=module.BoundedQwenPerception({'total_timeout_seconds':.1})
     client._worker=module.JsonlWorker([sys.executable,str(script)], timeout=.1, log_path=tmp_path/'worker.log')
     start=time.monotonic()
-    verdict=client.review('b.wav', 'same', reference_path='a.wav')
+    with pytest.raises(module.PerceptionError, match='deadline'):
+        client.listen('b.wav', 'Describe audio')
     assert time.monotonic()-start<3
-    assert verdict['status']=='judge_error'
-    assert 'deadline' in str(verdict['evidence']).lower()
     assert client._worker.process is None
     client.close()
 
 
 def test_transport_error_redacts_custom_environment_key(monkeypatch):
-    module=api()
+    module = api()
+
     class Worker:
-        def __init__(self,*args,**kwargs):
+
+        def __init__(self, *args, **kwargs):
             pass
-        def request(self,payload):
+
+        def request(self, payload):
             raise module.EngineError('upstream error with private-unique-secret')
+
         def cancel(self):
             pass
-    monkeypatch.setattr(module,'JsonlWorker',Worker)
-    monkeypatch.setenv('CUSTOM_QWEN_KEY','private-unique-secret')
-    client=module.BoundedQwenPerception({'provider':'cloud','cloud':{'api_key_env':'CUSTOM_QWEN_KEY'}})
-    verdict=client.review('b.wav', 'same', reference_path='a.wav')
-    assert verdict['status']=='judge_error'
-    assert 'private-unique-secret' not in str(verdict)
-    assert '[REDACTED]' in str(verdict)
+    monkeypatch.setattr(module, 'JsonlWorker', Worker)
+    monkeypatch.setenv('CUSTOM_QWEN_KEY', 'private-unique-secret')
+    client = module.BoundedQwenPerception({'provider': 'cloud', 'cloud': {'api_key_env': 'CUSTOM_QWEN_KEY'}})
+    with pytest.raises(module.PerceptionError) as error:
+        client.listen('b.wav', 'Describe audio')
+    assert 'private-unique-secret' not in str(error.value)
+    assert '[REDACTED]' in str(error.value)

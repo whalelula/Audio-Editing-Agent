@@ -123,12 +123,11 @@ def test_invalid_edits_do_not_spend_model_budget(ace,args):
     assert len(ace.engines.requests)==1
 
 
-def test_ace_generation_uses_music_review(ace):
-    result=generate(ace)
-    ace.call('playing_add',{'sample_id':result['sample_id']})
-    render=ace.call('mixing_render',{})
-    ace.call('omni_review',{'criteria': 'Fulfill the requested change and preserve protected content','render_id':render['render_id']})
-    assert ace.perception.reviews[-1][0][1] == 'Fulfill the requested change and preserve protected content'
+def test_ace_generation_can_be_observed(ace):
+    result = generate(ace)
+    ace.call('playing_add', {'sample_id': result['sample_id']})
+    render = ace.call('mixing_render', {})
+    ace.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': render['render_id']})
 
 
 def test_ace_and_existing_tools_share_engine_budget(ace):
@@ -139,23 +138,24 @@ def test_ace_and_existing_tools_share_engine_budget(ace):
     assert len(ace.engines.requests)==1
 
 
-def test_music_style_reference_reaches_final_judge(ace):
-    reference=generate(ace)['sample_id']
-    generated=generate(ace,reference_sample_id=reference)
-    ace.call('playing_add',{'sample_id':generated['sample_id']})
-    render=ace.call('mixing_render',{})
-    verdict=ace.call('omni_review',{'criteria': 'Fulfill the requested change and preserve protected content',
-        'reference_sample_id': reference, 'render_id':render['render_id']})
-    assert verdict['status']=='pass'
-    assert ace.perception.reviews[-1][1]['reference_path']==ace.project.sample(reference).file_path
-    assert ace.perception.reviews[-1][0][1] == 'Fulfill the requested change and preserve protected content'
+def test_music_style_reference_is_observed_independently(ace):
+    reference = generate(ace)['sample_id']
+    generated = generate(ace, reference_sample_id=reference)
+    ace.call('playing_add', {'sample_id': generated['sample_id']})
+    render = ace.call('mixing_render', {})
+    verdict = ace.call('omni_compare', {'question': 'Describe audible speech, music and any artifacts', 'reference_sample_id': reference, 'render_id': render['render_id']})
+    assert [item['label'] for item in verdict['observations']] == ['A','B']
+    assert verdict['observations'][0]['observed']['render_id'] == render['render_id']
+    assert verdict['observations'][1]['observed']['sample_id'] == reference
+    assert all(item['answer'] == 'one speaker' for item in verdict['observations'])
 
 
-def test_audio_generation_judge_accepts_style_reference(tmp_path):
-    from test_omni_perception import client,audio
-    c=client()
-    candidate=audio(tmp_path,seconds=2)
-    result=c.review(candidate,'New music in the reference style',reference_path=candidate)
-    assert result['status']=='pass'
-    assert len(c.transport.requests)==1
-    assert result['coverage_seconds']==2
+def test_audio_generation_listening_accepts_music_questions(tmp_path):
+    from test_omni_perception import client, audio
+    c = client()
+    candidate = audio(tmp_path, seconds=2)
+    result = c.listen(candidate, 'Describe instrumentation and musical style')
+    assert result['answer'] == 'Audible speech.'
+    assert len(c.transport.requests) == 1
+    assert result['coverage_seconds'] == 2
+    assert 'status' not in result
