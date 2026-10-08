@@ -27,6 +27,8 @@ def test_system_guidance_and_tool_contracts_reach_first_request(
                        if with_beats else {})
     service.config['beats'] = config['beats']
     service.config['model_services'] = {'enabled': enabled}
+    # The HTTP catalogue and native client must use the same explicit selection.
+    service.config['plugins'] = config['plugins']
     seen = []
     app = create_app(UnboundToolEndpoint(service), 'fixture-token')
     with TestClient(app) as backend:

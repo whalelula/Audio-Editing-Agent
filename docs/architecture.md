@@ -18,7 +18,7 @@
 | `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
 | `skills/sound_editing_superpowers/` | 三模态共享方法、模态专长及模型选择规则 |
 
-音频工程管理不可变音频、派生 MIDI 与播放状态。MIDI 绑定一个 sample/render 及源帧范围，不能改变或绑定到新音频。`TurnContext` 把预算、观察、证据引用与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
+音频工程管理不可变音频、派生 MIDI 与播放状态。MIDI 绑定一个 sample/render 及源帧范围，不能改变或绑定到新音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
 
 `SessionCoordinator` 协调音频工程与官方 DSH 会话；`SessionStore` 只处理目录、元数据和锁。会话切换保留同一个 DSH 进程与 HTTP 后端，调用通过会话 ID 和代次校验，过期调用不能写入新工程。独立 fork 与会话拥有的子 Agent 采用不同删除规则。
 

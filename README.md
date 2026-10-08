@@ -42,12 +42,12 @@ export DEEPSEEK_API_KEY='你的密钥'
 上述 `run` 命令的输出目录必须不存在或为空。完成后包含：
 
 - `output.wav`：明确完成的当前导出，浮点 WAV，不自动归一化；纯分析或 workflow_stop 可无此文件。
-- `report.json`：完成状态、峰值、输出路径及引用的观察证据。
+- `report.json`：完成状态、峰值、输出路径及当前导出的最近评审（`review`）。
 - `project.json`、`assets/`：工程状态，以及原始和所有衍生资产。
 - `operations.jsonl`：每次成功模型或 DSP 操作的输入、输出关系与必要参数，不自动进入 LLM 上下文。
 - `renders/`：每次混合导出的候选。
 - `midi/`：完整 MuScriptor 转录的不可变 JSON 与 SMF；绑定原音频及范围，可能不存在。
-- `turns/<id>/`：独立轮次的预算、观察、状态和执行记录；DSH 原生会话由会话协调层保存，模型服务日志位于安装目录的 `model-services/` 中。
+- `turns/<id>/`：独立轮次的预算、观察、评审、状态和执行记录；DSH 原生会话由会话协调层保存，模型服务日志位于安装目录的 `model-services/` 中。
 - `runtime-config.json`、`environment.json`：不含密钥的运行配置、代码及依赖版本。
 
 退出码 `0` 表示 Agent 已显式完成当前任务（`completed`）；`2` 表示未完成、主动停止或运行异常。未调用 `workflow_finish` 时为 `incomplete`，程序不会补做导出。完成状态不代表声音质量已验证；模型观察也不等于比赛评分结果。
