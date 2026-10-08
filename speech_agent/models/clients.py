@@ -228,6 +228,21 @@ class EngineManager:
             'instruction':instruction,'output_dir':output,'operation':operation,'seed':seed,**arguments,
         })
 
+    def music_transcribe(self, source_path: str, output_dir: str,
+                         instruments: list[str] | None = None) -> dict:
+        """Analyze a materialized <=30s excerpt; all returned times are local."""
+        import soundfile as sf
+        from speech_agent.models.muscriptor.contracts import validate_request
+        source = Path(source_path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        info = sf.info(source)
+        instruments = validate_request(info.frames/info.samplerate, instruments)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        return self._worker('muscriptor').request(dict(op='transcribe',
+            source_path=str(source), output_dir=str(output), instruments=instruments))
+
     def cancel(self):
         # Terminal task cancellation also prevents a delayed transcription request
         # from starting a new GPU worker after shutdown began.

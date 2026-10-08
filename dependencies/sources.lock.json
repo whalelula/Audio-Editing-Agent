@@ -25,6 +25,10 @@
     "ace_step": {
       "repository": "https://github.com/ace-step/ACE-Step-1.5.git",
       "commit": "ca1e85fe9430179831e6bc6be790c332190a3866"
+    },
+    "muscriptor": {
+      "repository": "https://github.com/muscriptor/muscriptor.git",
+      "commit": "7f213afecf23bd6a1b8672aa223690ee9807cefb"
     }
   },
   "node": {
@@ -41,7 +45,8 @@
     "auk": "3.10.21",
     "sam": "3.11.16",
     "stable_audio": "3.11.16",
-    "ace_step": "3.11.16"
+    "ace_step": "3.11.16",
+    "muscriptor": "3.10.21"
   },
   "weights": {
     "ace_step": {
@@ -57,6 +62,11 @@
     "stable_audio": {
       "repository": "stabilityai/stable-audio-3-medium",
       "revision": "27b5a21b791b1b033d193a9e1e3ce78493f102f9"
+    },
+    "muscriptor": {
+      "repository": "MuScriptor/muscriptor-large",
+      "revision": null,
+      "provenance": "local_checkpoint_download_revision_unknown"
     }
   },
   "dsh_build": {

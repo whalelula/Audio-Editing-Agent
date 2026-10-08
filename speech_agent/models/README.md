@@ -1,6 +1,6 @@
 # Local model engines
 
-`EngineManager(config)` is a client of the persistent SAM, AuK, Stable Audio and ACE-Step HTTP services.
+`EngineManager(config)` is a client of the persistent SAM, AuK, Stable Audio, ACE-Step and optional MuScriptor HTTP services.
 Start them explicitly with `./run models start`; model weights load before the
 command reports readiness. Normal task/client shutdown preserves the models.
 Each service runs its model in the original Conda environment and serializes
@@ -15,13 +15,70 @@ with EngineManager(config) as engines:
                           transcript=qwen_transcript)
 ```
 
-The manager returns paths to new FLOAT WAV files and metadata. It never writes the source, manages clips, or applies mixing gain. Output names are unique. Separation returns `target_path`, `residual_path`, `scores`, and `metadata`; editing returns `edited_path` and `metadata`.
+Audio operations return paths to new FLOAT WAV files and metadata. MuScriptor returns note estimates and a JSON trace. The manager never writes the source, manages clips, or applies mixing gain. Output names are unique. Separation returns `target_path`, `residual_path`, `scores`, and `metadata`; editing returns `edited_path` and `metadata`.
 
 Required configuration:
 
 - `auk`: `python`, `repo`, `config`, `checkpoint`, `qwen_path`; required `device`; optional, `dtype` (bf16), `nfe` (32), `cfg_strength` (2.0), `timeout` (1800 seconds).
 - `sam`: `python`, `repo`, `checkpoint`, `t5_path`, `judge_checkpoint`, `clap_checkpoint`; required `device`, `judge_device`; `span_checkpoint` is required when `predict_spans` is true (default). `reranking_candidates` defaults to 8 and must be an integer >= 1, excluding booleans. Optional `hf_cache` selects the Hugging Face hub cache containing the complete `roberta-base` dependency used by upstream CLAP; otherwise the environment's default cache applies. `timeout` defaults to 1800 seconds. Source/interpreter paths come from the installation record, not user repository overrides.
 - `deepseek`: `api_key_env` (DEEPSEEK_API_KEY), `base_url` (https://api.deepseek.com), `model` (deepseek-chat), `timeout` (120 seconds). Credentials are read from the environment, not sent in tool arguments.
+
+## MuScriptor excerpt analysis
+
+`EngineManager.music_transcribe(source_path, output_dir, instruments=None)` sends
+operation `transcribe` to port 18006. The source must already be the chosen audio
+region, longer than zero and at most 30 seconds. Oversize inputs are rejected.
+No instruction, Qwen transcription or DeepSeek prompt enhancement is required.
+Optional `instruments` is a distinct nonempty list of exact official instrument
+group names from `speech_agent.models.muscriptor.contracts.INSTRUMENTS`.
+
+MuScriptor is enabled only when explicitly selected in `model_services.enabled`.
+An example local configuration is:
+
+```json
+{
+  "model_services": {"enabled": ["muscriptor"]},
+  "muscriptor": {
+    "python": "/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python",
+    "checkpoint": "/mnt/workspace/jingchong/ckpts/pretrained/muscriptor-large/model.safetensors",
+    "device": "cuda:6",
+    "source_revision": "7f213afecf23bd6a1b8672aa223690ee9807cefb"
+  }
+}
+```
+
+Use `scripts/setup_env.sh --models muscriptor --config <configuration.json>` to
+record the selected interpreter and pinned source checkout. The existing source
+at `/mnt/workspace/jingchong/code/muscriptor` has the same pinned revision; worker
+bootstrap and preflight support an uninstalled source through `PYTHONPATH`.
+Captured Python 3.10.21, Conda builds and package versions are in
+`dependencies/environments/muscriptor*.lock`. Reuse checks never modify the
+existing environment. Then use `./run --config <configuration.json> models start
+--engine muscriptor`; real validation is `models validate --engine muscriptor
+--audio <music.wav> --output-dir <new-directory>` with the same configuration.
+
+The official decoder uses 16 kHz channel-mean mono, 5-second windows, batch 1,
+CFG 1, deterministic decoding, prelude forcing and strict EOS. Weights remain
+FP32 with official CUDA FP16 autocast. Channel averaging may cause phase
+cancellation; multichannel input discloses this. Window ties remain one note.
+No tempo detection, musical quantization or note cleanup changes are applied.
+
+Results contain `notes`, `model`, `parameters`, `warnings`, `trace_path`,
+`completion_status`, `coverage_seconds`, and `time_origin="excerpt_seconds"`.
+Each note has `note_id`, `pitch`, `start_seconds`, `end_seconds`, `instrument`,
+`program`, `is_drum`, and `end_estimated`. All notes are estimates. Explicit
+decoded offsets have `end_estimated=false`; final synthetic closures,
+percussion durations and coverage-boundary clips have it set to true. Padded
+tail starts are removed. Velocity, pedal and pitch bend are not predicted.
+The checkpoint's local download revision is unknown and remains `null`.
+
+Strict EOS failure returns disclosed partial observations limited to fully
+completed windows, rather than complete MIDI. Missing/invalid input and loading
+errors still fail the request. Cancellation reuses the generic killable worker;
+completed JSON traces remain intact and the next explicit request reloads.
+Tool integration later adds the source offset exactly once and binds immutable
+MIDI to its observed source. These observations provide evidence rather than a
+quality verdict; model validation checks the result contract, not accuracy.
 - `sam.service_url` / `auk.service_url`: loopback HTTP addresses (defaults 18002 / 18003). Optional `model_services.state_dir` selects the private service record directory; otherwise use `<installation-runtime>/model-services`. Logs live in separate per-start directories there.
 
 AuK PE receives the supplied Qwen transcript through its ASR provider interface. No Tencent service or local ASR fallback is used. VAD boundary selection is disabled, and generation always receives the full original sample. PE's requested generation duration is retained. Pure speed, gain, and pitch requests are rejected after PE classification and must be routed to playing. PE separation requests are rejected and must use SAM.
