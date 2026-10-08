@@ -1,6 +1,6 @@
 # Local model engines
 
-`EngineManager(config)` is a client of the persistent SAM, AuK, Stable Audio, ACE-Step and optional MuScriptor HTTP services.
+`EngineManager(config)` is a client of the persistent SAM, AuK, Stable Audio, ACE-Step and optional MuScriptor/MOSS HTTP services.
 Start them explicitly with `./run models start`; model weights load before the
 command reports readiness. Normal task/client shutdown preserves the models.
 Each service runs its model in the original Conda environment and serializes
@@ -39,18 +39,17 @@ An example local configuration is:
 {
   "model_services": {"enabled": ["muscriptor"]},
   "muscriptor": {
-    "python": "/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python",
-    "checkpoint": "/mnt/workspace/jingchong/ckpts/pretrained/muscriptor-large/model.safetensors",
-    "device": "cuda:6",
+    "python": "/path/to/muscriptor/bin/python",
+    "checkpoint": "/path/to/muscriptor-large/model.safetensors",
+    "device": "cuda:0",
     "source_revision": "7f213afecf23bd6a1b8672aa223690ee9807cefb"
   }
 }
 ```
 
 Use `scripts/setup_env.sh --models muscriptor --config <configuration.json>` to
-record the selected interpreter and pinned source checkout. The existing source
-at `/mnt/workspace/jingchong/code/muscriptor` has the same pinned revision; worker
-bootstrap and preflight support an uninstalled source through `PYTHONPATH`.
+record the selected interpreter and pinned source checkout. Worker bootstrap and preflight support the recorded pinned source through
+`PYTHONPATH`, without requiring a global editable installation.
 Captured Python 3.10.21, Conda builds and package versions are in
 `dependencies/environments/muscriptor*.lock`. Reuse checks never modify the
 existing environment. Then use `./run --config <configuration.json> models start
@@ -59,7 +58,9 @@ existing environment. Then use `./run --config <configuration.json> models start
 
 The official decoder uses 16 kHz channel-mean mono, 5-second windows, batch 1,
 CFG 1, deterministic decoding, prelude forcing and strict EOS. Weights remain
-FP32 with official CUDA FP16 autocast. Channel averaging may cause phase
+FP32 with official CUDA FP16 autocast. Before loading on an explicit `cuda:N`,
+the adapter also sets the current CUDA device so upstream default-device
+synchronization does not create a context on an unconfigured GPU. Channel averaging may cause phase
 cancellation; multichannel input discloses this. Window ties remain one note.
 No tempo detection, musical quantization or note cleanup changes are applied.
 
@@ -76,8 +77,14 @@ Strict EOS failure returns disclosed partial observations limited to fully
 completed windows, rather than complete MIDI. Missing/invalid input and loading
 errors still fail the request. Cancellation reuses the generic killable worker;
 completed JSON traces remain intact and the next explicit request reloads.
-Tool integration later adds the source offset exactly once and binds immutable
-MIDI to its observed source. These observations provide evidence rather than a
+`omni_music_transcribe` adds the source offset exactly once and registers
+immutable JSON/SMF MIDI tied to the exact sample/render and observed frame interval.
+MIDI summary/query/compare use source seconds and bounded lists; MIDI is neither
+imported, edited nor resynthesized. A changed audio asset needs a new analysis.
+Complete model results are cached against identity, range, parameters and model
+provenance; cache reuse after another turn or reopen consumes no additional engine
+call. Partial generation does not register complete MIDI, and empty notes do not
+prove silence. These observations provide evidence rather than a
 quality verdict; model validation checks the result contract, not accuracy.
 - `sam.service_url` / `auk.service_url`: loopback HTTP addresses (defaults 18002 / 18003). Optional `model_services.state_dir` selects the private service record directory; otherwise use `<installation-runtime>/model-services`. Logs live in separate per-start directories there.
 
@@ -105,7 +112,7 @@ Python lock entries, package/Conda lock files, import probes and CUDA device fie
 `service_http.py` the HTTP endpoint,
 `lifecycle.py` service ownership, and `bootstrap.py` process composition. Model-specific
 runtime, contracts, prompt processing and checks live under `sam/`, `auk/`,
-`stable_audio/` and `ace_step/`. Shared output serialization lives in `output.py`.
+`stable_audio/`, `ace_step/`, `muscriptor/` and `moss_music/`. Shared output serialization lives in `output.py`.
 
 `execution/registry.py` owns each `ToolSpec` (name, domain, schema, handler and required
 model). `execution/catalogue.py` applies capability selection and descriptive text;
@@ -131,3 +138,21 @@ DeepSeek PE uses the original instruction, fixed mode/parameters and optional so
 ## ACE-Step 1.5
 
 `EngineManager.ace_step(source_path, instruction, output_dir, operation=..., **arguments)` calls the persistent `ace_step` service. Generation uses `text2music`; editing uses `cover`, `cover-nofsq`, `repaint`, `lego`, `complete`, or `flow_edit`; stem extraction uses `extract`. Reference audio is passed separately as `reference_audio_path`. The shared validator runs before budgeted inference and again in the model process. Outputs use `audio_path` and metadata, preserving official 48 kHz stereo and actual duration. See [model guide](../../docs/ace-step.md).
+
+## MOSS music observations
+
+`EngineManager.music_analyze(source_path, question, output_dir, reference_path=None)`
+returns text, completion status, ordered input coverage, parameters and provenance.
+A and optional B are each checked as nonempty and at most 30 seconds. Serving
+uses the pinned official moss-audio SGLang fork and native ordered audio inputs,
+BF16/TP1 without quantization or CPU offload, and no prompt enhancement. Answers
+are estimates and can disagree with independent Qwen observations. See
+[installation/configuration](../../docs/moss-music.md) and
+[actual runtime/accuracy limitations](../../docs/music-perception-validation.md).
+
+Runtime notes and MOSS inputs use excerpt seconds. Project MIDI timestamps already
+include the selected source offset; MOSS prose timestamps remain per-input excerpt
+seconds and need the corresponding offset once. Neither complete generation nor
+transport validation proves musical accuracy. DSH requests neutral facts and
+explains its conclusion from independent observations and numerical evidence,
+disclosing partial coverage and conflicting estimates.

@@ -109,6 +109,11 @@ class MuScriptorRuntime:
             from .checks import asset_checks
             if not all(check['ok'] for check in asset_checks(self.config)):
                 raise ValueError('Missing or empty local MuScriptor checkpoint')
+            # Official synchronization uses the current CUDA device, even when
+            # model tensors were placed on another explicit cuda:N device.
+            if self.config['device'].startswith('cuda:'):
+                import torch
+                torch.cuda.set_device(self.config['device'])
             from muscriptor import TranscriptionModel
             # Preserve official CUDA FP16 autocast and FP32 conditioning/weights.
             self.model = TranscriptionModel.load_model(self.config['checkpoint'],

@@ -75,7 +75,9 @@ or malformed/oversize generation output unloads that owned group. The next servi
 request reloads it; completed results remain available. No unrelated service is
 adopted, stopped, evicted or assigned a GPU automatically. The two-new-GPU limit
 needs no TP2 sharing mode because controller measurements verified single-card
-capacity with at least 4.7 GiB free on a 24 GiB RTX4090 across 15 successful cases.
+capacity with 4848 MiB minimum free on a 24 GiB RTX4090 across 15 completed inference cases.
+This is a capacity finding for the fixed configuration, not an accuracy guarantee;
+see [measured runtime and contradictory observations](music-perception-validation.md).
 
 Python API:
 
@@ -83,3 +85,11 @@ Python API:
 result = manager.music_analyze(source_path, question, output_dir,
                                reference_path=None)
 ```
+
+Use neutral questions about observable instruments, vocals and rhythm. Do not inject
+expected counts, known changes or a desired conclusion. Qwen independent A/B facts,
+MuScriptor estimated MIDI and DSP measurements may disagree with MOSS; disclose
+conflicts rather than selecting a preferred answer. Cache hits repeat existing
+evidence and are not independent confirmations. MOSS prose timestamps remain local
+to each excerpt; the project stores each input source offset to translate once.
+Empty/partial results cannot establish absence in uncovered audio.

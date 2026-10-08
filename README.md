@@ -1,10 +1,10 @@
 # Speech Editing Agent V1
 
-使用 dsh 决策，SAM-Audio 分离，AuK + PE 生成和编辑语音，Stable Audio 3 + PE 生成和编辑音乐、音效，可配置的远端 Qwen3-Omni 或 Qwen-MM-Plugins 云端服务理解和评审音频。支持单次任务和终端多轮会话；不提供图形界面。
+使用 dsh 决策，SAM-Audio 分离，AuK + PE 生成和编辑语音，Stable Audio 3 + PE 生成和编辑音乐、音效，可配置的远端 Qwen3-Omni 或 Qwen-MM-Plugins 云端服务提供音频事实观察；可选 MuScriptor/MOSS 提供音乐证据。支持单次任务和终端多轮会话；不提供图形界面。
 
 音频理解通过 [omni-lens 插件](docs/omni-lens.md) 按需调用。speech skill 对新输入建立声音概览，再根据请求分析词句、说话者、背景和保留要求。原始输入、中间资产和导出结果均可分析。
 
-同一个 Agent 按默认 skill 制定计划、逐步执行并根据结果调整。计划使用官方 `todo_write`，在终端显示并随会话保存。可委派原生子 Agent 并行分析或生成候选，主 Agent 统一修改播放和交付。采用 SAM/AuK 结果前须验证目标和保留项，音频修改成功后导出并明确完成；纯分析可无导出完成。听评结论单独记录。音频工具/引擎调用预算仍由配置控制。AuK 保留官方 PE 与内部 Qwen 转录，和公开转录工具共用缓存。
+同一个 Agent 按默认 skill 制定计划、逐步执行并根据结果调整。计划使用官方 `todo_write`，在终端显示并随会话保存。可委派原生子 Agent 并行分析或生成候选，主 Agent 统一修改播放和交付。采用 SAM/AuK 结果前须验证目标和保留项，音频修改成功后导出并明确完成；纯分析可无导出完成。DSH 结合独立观察与数值证据说明结论，披露估计及冲突。音频工具/引擎调用预算仍由配置控制。AuK 保留官方 PE 与内部 Qwen 转录，和公开转录工具共用缓存。
 
 ## 安装与运行
 
@@ -42,14 +42,15 @@ export DEEPSEEK_API_KEY='你的密钥'
 上述 `run` 命令的输出目录必须不存在或为空。完成后包含：
 
 - `output.wav`：明确完成的当前导出，浮点 WAV，不自动归一化；纯分析或 workflow_stop 可无此文件。
-- `report.json`：完成状态、峰值、输出路径及可选评审结果。
+- `report.json`：完成状态、峰值、输出路径及引用的观察证据。
 - `project.json`、`assets/`：工程状态，以及原始和所有衍生资产。
 - `operations.jsonl`：每次成功模型或 DSP 操作的输入、输出关系与必要参数，不自动进入 LLM 上下文。
 - `renders/`：每次混合导出的候选。
-- `turns/<id>/`：独立轮次的预算、观察、评审、状态和执行记录；DSH 原生会话由会话协调层保存，模型服务日志位于安装目录的 `model-services/` 中。
+- `midi/`：完整 MuScriptor 转录的不可变 JSON 与 SMF；绑定原音频及范围，可能不存在。
+- `turns/<id>/`：独立轮次的预算、观察、状态和执行记录；DSH 原生会话由会话协调层保存，模型服务日志位于安装目录的 `model-services/` 中。
 - `runtime-config.json`、`environment.json`：不含密钥的运行配置、代码及依赖版本。
 
-退出码 `0` 表示 Agent 已显式完成当前任务（`completed`）；`2` 表示未完成、主动停止或运行异常。未调用 `workflow_finish` 时为 `incomplete`，程序不会补做导出。完成状态不代表声音质量已验证；Qwen 的可选评审也不等于比赛评分结果。
+退出码 `0` 表示 Agent 已显式完成当前任务（`completed`）；`2` 表示未完成、主动停止或运行异常。未调用 `workflow_finish` 时为 `incomplete`，程序不会补做导出。完成状态不代表声音质量已验证；模型观察也不等于比赛评分结果。
 
 已有工程可以离线重新导出，不需要 API：
 
@@ -113,7 +114,7 @@ export DEEPSEEK_API_KEY='你的密钥'
 
 主 Agent 使用独立的 `dsh` 配置：默认 `deepseek-flash`、Messages 地址 `https://api.deepseek.com/anthropic`、回复上限 8192 tokens。现有 `deepseek` 配置继续供 PE 使用，默认 `deepseek-chat` 和 `https://api.deepseek.com`；两者可以共用 `DEEPSEEK_API_KEY`，模型和接口分别配置。Qwen 默认远端地址为 `http://127.0.0.1:18001/v1`，通过 `qwen.remote.base_url` 更改。云端地址单独配置在 `qwen.cloud.base_url`。
 
-GPU 编号由 `sam.device`、`sam.judge_device` 和 `auk.device` 显式指定（按 CUDA_VISIBLE_DEVICES 后的可见编号）。模型服务启动时加载；run/chat 退出仅回收本次新启动的服务，预先启动的服务保留。SAM 仍采用原有 CPU/GPU 分阶段搬运。用 `./run models status` 查看状态，`./run models stop` 停止并释放模型。三个命令均支持 `--engine sam|auk|stable_audio|ace_step|all`；省略时使用 `model_services.enabled`。run/chat 启动时等待 enabled 中的全部模型就绪，即使对应工具隐藏；每轮只检查实际开放工具涉及的服务，允许取消后重新加载模型。模型管理命令不受插件工具筛选影响。同一模型依次处理请求，当前不提供多任务 GPU 调度。
+GPU 编号由 `sam.device`、`sam.judge_device` 和 `auk.device` 显式指定（按 CUDA_VISIBLE_DEVICES 后的可见编号）。模型服务启动时加载；run/chat 退出仅回收本次新启动的服务，预先启动的服务保留。SAM 仍采用原有 CPU/GPU 分阶段搬运。用 `./run models status` 查看状态，`./run models stop` 停止并释放模型。三个命令均支持 `--engine sam|auk|stable_audio|ace_step|muscriptor|moss_music|all`；省略时使用 `model_services.enabled`。run/chat 启动时等待 enabled 中的全部模型就绪，即使对应工具隐藏；每轮只检查实际开放工具涉及的服务，允许取消后重新加载模型。模型管理命令不受插件工具筛选影响。同一模型依次处理请求，当前不提供多任务 GPU 调度。
 
 默认 SAM 服务地址为 `http://127.0.0.1:18002`，AuK 为 `http://127.0.0.1:18003`，分别通过 `sam.service_url`、`auk.service_url` 修改，仅支持本机。运行记录默认保存在安装目录下的 `model-services/`，可用 `model_services.state_dir` 指定双方共享的目录；凭据文件仅当前用户可读。修改模型、设备、PE 配置或服务凭据后，需要停止并重新启动服务。run/chat 在入口加载 enabled 中的全部模型，复用配置匹配的原有服务；退出只停止本次新启动的服务。doctor、render 和 models status 不自动启动。
 
@@ -125,7 +126,7 @@ SAM 默认开启自动时间定位（`sam.predict_spans=true`），逐个生成 
 
 分离提示应描述要保留的声音，采用简短小写短语。提取全部语音优先用 `speech`；只在指定说话人时添加必要特征，不混入 `extract` 等命令或 `clean dry` 等效果要求。
 
-Qwen 每次完整描述、转写或评审默认最多 600 秒（`qwen.total_timeout_seconds`），包含全部窗口和格式修复（cloud 还包括官方网络重试，remote 不自动重试网络请求）。超时会终止对应进程并记录错误，不触发音频重新生成。
+Qwen 每次完整描述或转写默认最多 600 秒（`qwen.total_timeout_seconds`），包含全部窗口（cloud 还包括官方网络重试，remote 不自动重试网络请求）。超时会终止对应进程并记录错误，不触发音频重新生成。
 
 ## 插件边界
 
@@ -137,7 +138,7 @@ Qwen 每次完整描述、转写或评审默认最多 600 秒（`qwen.total_time
 | dsp | `dsp_apply` 按素材起终点、增益、速度和音高生成新 AudioSample，不改变播放 |
 | playing | 管理 Playlist 中的 AudioClip；调整播放范围及属性；通过 `mixing_render` 求和导出 |
 | workflow | `workflow_finish` 明确完成，`workflow_stop` 明确停止 |
-| omni-lens | 按需音频问答、转录、自由评审与最终任务评审 |
+| omni-lens | 按需听音、转录、独立 A/B 观察与可选音乐分析 |
 
 音频 dsh 插件调用同一个 Python 服务，不各自保存工程。omni-lens 通过配置选择远端服务或官方 Qwen 云端插件。
 
@@ -147,17 +148,17 @@ Qwen 每次完整描述、转写或评审默认最多 600 秒（`qwen.total_time
 - 分离结果进入播放时，使用原子替换移除原始播放实例，原始资产仍在库中。
 - 支持按明确素材时间裁切；转录本身不提供可靠的逐词时间。其他片段不会随编辑时长自动移动。变调不变速，变速不变调。
 - 每个工程一个 Playlist，保存片段引用及输出格式。片段可以重叠，重叠部分相加、间隔为静音；没有轨道数限制、Mixer 或 master gain。
-- LLM 可重复编辑和评审，无需修正标志。默认每任务最多 60 次音频工具调用、6 次引擎调用；官方 skill、todo 工具不计入音频预算，整个任务仍受总时限约束。最小修改和重试策略由 skill 指导。
+- LLM 可依据证据重复编辑和观察，无需修正标志。默认每任务最多 60 次音频工具调用、6 次引擎调用；官方 skill、todo 工具不计入音频预算，整个任务仍受总时限约束。最小修改和重试策略由 skill 指导。
 - 支持 libsndfile 可读的单/双声道输入。有输入录音时，输出沿用其采样率和声道布局；纯文本/仅参考音频任务由首次放入 Playlist 的资产确定输出格式；模型资产保留原生格式，播放时转换。浮点输出可保留超过满幅的峰值，报告会标记，不私自降低音量。
 - 默认限制输入及导出为 600 秒、6,000 万个声道采样值，可通过 `render_limits` 调整；超限返回错误，不分配巨大的时间线数组。
 
 ## 工程格式
 
-`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 5`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出和评审不能用于完成当前任务。
+`AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 5`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出不能用于完成当前任务，旧观察不能证明变化后的声音。
 
 非空 Playlist 从时间零导出到最后一个片段结束。移除全部片段后，导出与本轮开始时播放内容等长的静音；单次任务沿用输入时长。这个备用时长保存在 `playlist.empty_duration`，不影响非空 Playlist 的长度。没有初始音频的空工程不能导出。
 
-`operations.jsonl` 每行对应一次成功的模型或 DSP 素材处理，SAM target/residual 共用一条；普通导入和 Playing 渲染不新增此记录。DSP 记录输入素材、实际参数、输出素材和所属轮次。来源关系用于 Python 评审查找输入和声音参考。已有 SAM 详细追踪文件只保存相对路径引用；不重复保存候选列表、音频属性或工程快照。操作记录在失败轮次后保留，随会话分支复制。
+`operations.jsonl` 每行对应一次成功的模型或 DSP 素材处理，SAM target/residual 共用一条；普通导入和 Playing 渲染不新增此记录。DSP 记录输入素材、实际参数、输出素材和所属轮次。来源关系用于追溯生成输入；参考由 DSH 根据任务明确选择。已有 SAM 详细追踪文件只保存相对路径引用；不重复保存候选列表、音频属性或工程快照。操作记录在失败轮次后保留，随会话分支复制。
 
 `playing_inspect` 不返回操作历史。模型工具只返回资产 ID、时长、操作类型和安排播放必需的信息；完整生成参数不进入工具结果。dsh 仍保存它实际收到的对话与工具消息。
 
@@ -195,7 +196,7 @@ print(project.export()['path'])
 
 `ToolExecutor` 接受明确的 `TurnContext`；`EngineManager` 可直接连接模型服务，均不启动 DSH。[代码结构与扩展](docs/architecture.md) 说明八个包的职责、模型/工具注册以及完整 Python 示例。
 
-实际四模型推理使用统一维护入口，输出目录需为新目录或空目录：
+实际注册模型推理使用统一维护入口，输出目录需为新目录或空目录：
 
 ```bash
 ./run models validate --engine all --audio /path/speech.wav --device cuda:5 \
@@ -204,11 +205,17 @@ print(project.export()['path'])
 
 先确认示例中的 GPU 空闲。省略 `--engine` 只验证 enabled；`all` 选择注册表全部模型。命令顺序启动私有服务，验证真实推理与借用/退出规则，保留音频和诊断，退出只清理自有实例。AuK 调用真实 Qwen 转录，AuK/Stable/ACE 调用真实 PE。详见 [模型与会话验证](docs/model-validation.md)。
 
+## 音乐分析与数值证据
+
+MuScriptor 估计音符并登记不可变 MIDI；MOSS 提供音乐事实描述。两者每个输入最多 30 秒，A/B 各自检查，长音频必须明确选择范围。默认未启用；可通过 `config/profiles/music-perception.json` 选择，并按[安装说明](docs/installation.md)安装及配置本地权重。
+
+`dsp_midi_summary/query/compare` 检查估计音符，`dsp_transients` 给出能量及频谱瞬态候选，`dsp_envelope` 测量包络。音符数、瞬态候选数和语言模型事件数不能当作精确声学计数。应说明来源、范围、部分结果和不同方法的冲突；问题不得包含预期数量或已知修改。MIDI 不支持导入、编辑或重合成；音频改变后重新分析。详见 [omni-lens](docs/omni-lens.md) 和 [实测限制](docs/music-perception-validation.md)。
+
 ## 已知边界
 
-V1 的最小模型处理单位是整个 sample。AuK 可能改变非目标细节，SAM 分离结果之和也不保证逐点重构输入；评审会记录这些变化。SAM 已支持多候选选优，但不保证严格局部保持；AuK 暂无多候选搜索。Stable Audio 3 已支持音乐与音效生成、整段变换、局部重生成和续写；模型自动路由、EQ/效果器不在本版范围内。
+V1 的最小模型处理单位是整个 sample。AuK 可能改变非目标细节，SAM 分离结果之和也不保证逐点重构输入；DSH 需结合证据说明这些变化。SAM 已支持多候选选优，但不保证严格局部保持；AuK 暂无多候选搜索。Stable Audio 3 已支持音乐与音效生成、整段变换、局部重生成和续写；模型自动路由、EQ/效果器不在本版范围内。
 
-评审检查文字和听感上的保持，不要求模型输出的非目标部分逐采样点相同。只有纯音量/原样输出任务，才使用线性 gain 拟合与波形残差判断精确倍率。
+DSH 用实际文字、独立听音与数值证据检查保留要求，不要求模型输出的非目标部分逐采样点相同。只有纯音量/原样输出任务，才使用线性 gain 拟合与波形残差判断精确倍率。
 
 ## 语音生成
 
@@ -219,11 +226,11 @@ V1 的最小模型处理单位是整个 sample。AuK 可能改变非目标细节
 
 `--audio` 是待编辑录音，`--reference-audio` 仅导入声音参考，不进入播放。两种 TTS 均由 generation 的 `AuK-generate-tool` 提供：`instruction` 包含完整文本和声音要求；不传 `reference_sample_id` 是 Instruct TTS，传入则是 Zero-shot TTS。编辑由 editing 的 `AuK-edit-tool` 提供，必须传入 `sample_id` 和 `instruction`。两个工具都接受可选的 `target_duration`（秒）和 `seed`，共用现有 AuK 配置与常驻服务，不重复加载模型。旧的合并工具名已移除。
 
-默认由官方 PE 估计时长，也可由工具参数 `target_duration` 指定正数秒。每次工具调用生成一段语音，LLM 可调整请求再次生成或继续编辑；仍受总调用预算约束。TTS 评审检查新文本和声音要求，不要求保留参考原话；完整语音或参考超过评审容量时返回 uncertain。旧的合并工具名不再注册；separation 仍为独立插件。历史实验目录保留原始记录。
+默认由官方 PE 估计时长，也可由工具参数 `target_duration` 指定正数秒。每次工具调用生成一段语音，LLM 可调整请求再次生成或继续编辑；仍受总调用预算约束。TTS 检查实际新文本和声音要求，不要求保留参考原话；观察范围不足时由 DSH 说明未验证的内容。旧的合并工具名不再注册；separation 仍为独立插件。历史实验目录保留原始记录。
 
-候选的自由评审不会锁住后续编辑，也不会自动替代最终任务评审。最终评审使用完整用户请求；报告如实保留失败、不确定或错误状态，不以换导出 ID 代替真实评审。
+先请求可观察事实，再对照完整用户请求与保留要求。`omni_compare` 对两侧独立听音；DSH 自行解释结论，并可在 `workflow_finish` 中引用 `evidence_ids`。旧 `omni_review` 及 pass/fail/judge_error 链已删除，无兼容入口；完成工具不增加自动质量门槛。
 
-Qwen 后端由 `qwen.provider` 统一选择，默认为 `remote`，可显式切换为 `cloud`。远端默认每次实际上传不超过 60 秒，编辑评审的 A/B 拼接总长也计入限制；TTS 无法完整容纳则返回 uncertain。旧平铺 Qwen 连接配置需迁入对应后端。第一版按任务串行运行；详见 [Qwen 配置与独立通道](docs/qwen.md)。
+Qwen 后端由 `qwen.provider` 统一选择，默认为 `remote`，可显式切换为 `cloud`。远端默认每次实际上传不超过 60 秒，A/B 分别独立上传并完整分窗；范围不足时明确披露，不能宣称已全部验证。旧平铺 Qwen 连接配置需迁入对应后端。第一版按任务串行运行；详见 [Qwen 配置与独立通道](docs/qwen.md)。
 
 ## Stable Audio 3
 
@@ -241,7 +248,7 @@ Qwen 后端由 `qwen.provider` 统一选择，默认为 `remote`，可显式切�
 
 两个 tools 自动执行 DeepSeek PE，规则在 `resources/prompts/stable_audio_pe.json`：保守转换目标声音描述，不添加未要求的声音，不改变操作参数。agent 可先用 omni-lens 听音，再通过 source_description 提供编辑上下文；工具不强制调用 Qwen。必要的 instruction、最终 prompt 和实际生成参数保存在 `operations.jsonl`；模型配置与版本沿用本次工程的运行配置记录。生成工具不再填写资产类别。
 
-通过 model_services.enabled 选择模型；未启用的模型不阻止任务，也不向 LLM 提供其工具。run/chat 启动时准备已启用模型，工具调用要求对应服务可用。推理保留官方完整流程；inpainting 不承诺区间外波形完全相同。模型不支持精确 TTS 或歌词生成。音乐/音效使用通用音频生成评审，超过完整评审的时长或上传容量时返回 uncertain，不冒充通过。
+通过 model_services.enabled 选择模型；未启用的模型不阻止任务，也不向 LLM 提供其工具。run/chat 启动时准备已启用模型，工具调用要求对应服务可用。推理保留官方完整流程；inpainting 不承诺区间外波形完全相同。模型不支持精确 TTS 或歌词生成。音乐/音效通过独立观察与数值证据检查；范围不足、部分生成和模型冲突均需披露。
 
 ## ACE-Step 1.5
 
@@ -257,4 +264,4 @@ Qwen 后端由 `qwen.provider` 统一选择，默认为 `remote`，可显式切�
 ./run models stop
 ```
 
-安装和参数说明见 [ACE-Step](docs/ace-step.md)；时长上限 600 秒，超出完整评审容量仍会返回 uncertain。
+安装和参数说明见 [ACE-Step](docs/ace-step.md)；时长上限 600 秒；局部观察不能证明整首满足要求。

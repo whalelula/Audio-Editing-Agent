@@ -13,12 +13,12 @@ Start with the failure evidence and the unchanged acceptance criteria. Record **
 | Words, voice, melody, instruments or protected sound changed by a model | Revise the specific instruction or source choice in preparing-audio-assets; prefer a pre-edit source when chaining accumulated damage. |
 | Duplicate content, wrong gain/bounds, misplaced or overlapping parts | Correct AudioClip references/properties in arranging-audio-clips; regeneration may be unnecessary. |
 | Service/transport/format error | Read the actual error and tool capability; retry only with a plausible resolution. Do not label this an acoustic defect. |
-| Review uncertain or unavailable | Establish the missing evidence through a suitable supported check; do not regenerate solely to avoid the assessment. |
+| Evidence uncertain, partial or conflicting | Establish missing facts through a suitable independent check; disclose disagreement and do not regenerate solely to avoid the evidence. |
 | Soft improvement stalls | Compare the best hard-valid candidate with the baseline and decide whether any concrete alternative has worthwhile expected benefit. |
 
-One candidate is the default. Add alternatives when a diagnosed problem, changed instruction, different suitable source or useful comparison justifies the cost. Do not retry unchanged instructions merely because earlier work was expensive or a passing verdict would be convenient.
+One candidate is the default. Add alternatives when a diagnosed problem, changed instruction, different suitable source or useful comparison justifies the cost. Do not retry unchanged instructions merely because earlier work was expensive or a favorable answer would be convenient.
 
-Every changed candidate requires verification of the affected goal and protected content. An untouched source's valid factual evidence can still be reused; a prior candidate's quality verdict cannot certify its replacement. Never reduce a hard requirement after failure.
+Every changed candidate requires verification of the affected goal and protected content. An untouched source's valid factual evidence can still be reused; a prior candidate's observations cannot certify its replacement. Never reduce a hard requirement after failure.
 
 Stop correcting when no feasible supported remedy remains, attempts provide no improvement and no new rationale, essential evidence stays unavailable, or the remaining budget cannot support correction plus verification and completion. There is no universal retry count.
 

@@ -16,12 +16,12 @@
     "parameter_descriptions": {}
   },
   "omni_compare": {
-    "description": "Observe audio A and B independently with the same neutral question. Both audio identities are required; results are evidence, with coverage and uncertainty."
+    "description": "Observe audio A and B independently with the same neutral factual question. Both audio identities are required, with independent optional source ranges. Do not supply expected counts or changes. Returns registered observations, actual coverage and uncertainty; DSH explains the comparison, including conflicting estimates, without a combined verdict."
   },
   "omni_music_transcribe": {
-    "description": "Estimate musical notes in at most 30 seconds of audio using MuScriptor. A complete result registers immutable MIDI; partial results are disclosed. Select a source range explicitly for longer audio."
+    "description": "Estimate musical notes/instrument groups with MuScriptor in an explicitly selected input of at most 30 seconds. A complete generation registers immutable MIDI bound to this sample/render and source-frame interval; partial results register no complete MIDI. Notes/times/instruments are estimates, and an empty transcription is not proof of silence. Returned times already use source seconds; cache reuse is not independent evidence."
   },
   "omni_music_analyze": {
-    "description": "Ask MOSS-Music a neutral musical question about audio A and optional audio B, each at most 30 seconds. Native A/B order is retained; results are observations with coverage and uncertainty, never a quality verdict."
+    "description": "Ask MOSS-Music a neutral factual musical question about audio A and optional B, each independently at most 30 seconds. Do not supply expected counts, changes or a desired conclusion. Native A/B order is retained; disclose partial generation, coverage, provenance and disagreement with other evidence. Answer timestamps remain local to each excerpt: use its source offset once. Never a quality verdict."
   }
 }

@@ -1,3 +1,5 @@
+> 历史记录：保留当时输入、接口与测试结果。音乐分析版本已移除旧 review/pass/fail/judge_error 链；本文旧判决及接口不代表当前行为。当前观察接口见 [omni-lens](omni-lens.md)，新验证见 [音乐分析验证](music-perception-validation.md)。
+
 # Qwen 敲击计数与评审请求对照
 
 日期：2026-10-08。问题：`knocking` 的金属音色转换改变了敲击次数，Qwen 却评为数量保持。用户人工计数为原始输入 **28 次**、最终 `output.wav` **4 次**；这些答案未提供给模型。

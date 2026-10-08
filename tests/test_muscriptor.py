@@ -320,3 +320,64 @@ assert not {'torch','torchaudio','numpy','soundfile','muscriptor'}.intersection(
 '''
     result = subprocess.run([sys.executable, '-S', '-c', script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(('device', 'expected_devices'), [('cuda:6', [6]), ('cuda', [0]), ('cpu', [])])
+def test_preload_keeps_official_default_device_sync_on_the_configured_gpu(tmp_path, device, expected_devices):
+    """Catch a cuda:N model leaking a context onto default cuda:0 via upstream sync.
+
+    Run the real adapter and pinned accelerator helper. Only CUDA side effects and
+    the large model load are replaced so this regression never allocates a GPU.
+    """
+    import os
+    import subprocess
+    python = Path(os.environ.get('MUSCRIPTOR_TEST_PYTHON', '/mnt/workspace/jingchong/miniconda3/envs/muscriptor/bin/python'))
+    accelerator = Path('/mnt/workspace/jingchong/code/muscriptor/muscriptor/accelerator.py')
+    if not python.is_file() or not accelerator.is_file():
+        pytest.skip('Recorded MuScriptor interpreter/source needed for upstream synchronization contract')
+    weights = tmp_path/'model.safetensors'
+    weights.write_bytes(b'fixture')
+    script = r'''import importlib.util, json, sys
+from types import SimpleNamespace as NS
+import torch
+from speech_agent.models.muscriptor.runtime import MuScriptorRuntime
+current, touched, loads = 0, set(), []
+def set_device(value):
+    global current
+    selected = torch.device(value)
+    assert selected.type == 'cuda' and selected.index is not None
+    current = selected.index
+
+def synchronize():
+    touched.add(current)
+
+torch.cuda.set_device = set_device
+torch.accelerator.current_device_index = lambda: current
+torch.accelerator.synchronize = synchronize
+spec = importlib.util.spec_from_file_location('official_accelerator', sys.argv[2])
+accelerator = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(accelerator)
+
+def load_model(checkpoint, *, device, dtype):
+    loads.append(device)
+    if device.startswith('cuda'):
+        selected = torch.device(device)
+        touched.add(current if selected.index is None else selected.index)
+        accelerator.synchronize()
+    return NS(device=device)
+
+sys.modules['muscriptor'] = NS(TranscriptionModel=NS(load_model=load_model))
+runtime = MuScriptorRuntime(dict(checkpoint=sys.argv[1],device=sys.argv[3]))
+assert runtime.model is None and not touched
+runtime.preload()
+runtime.preload()
+if sys.argv[3].startswith('cuda'):
+    accelerator.synchronize()
+print(json.dumps(dict(touched=sorted(touched),loads=loads,device=runtime.model.device)))
+'''
+    child = subprocess.run([str(python), '-c', script, str(weights), str(accelerator), device],
+                           capture_output=True, text=True, timeout=30)
+    assert child.returncode == 0, child.stderr
+    result = json.loads(child.stdout)
+    assert result['touched'] == expected_devices, 'Official synchronization must not touch an unconfigured GPU'
+    assert result['loads'] == [device] and result['device'] == device

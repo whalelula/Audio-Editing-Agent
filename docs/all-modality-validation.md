@@ -1,3 +1,5 @@
+> 历史记录：保留当时输入、接口与测试结果。音乐分析版本已移除旧 review/pass/fail/judge_error 链；本文旧判决及接口不代表当前行为。当前观察接口见 [omni-lens](omni-lens.md)，新验证见 [音乐分析验证](music-perception-validation.md)。
+
 # 三模态验收记录
 
 日期：2026-10-08。分支：`all_modality`，基于 `2a67f6d`；独立目录 `.worktrees/all_modality`。未推送远端。

@@ -1,3 +1,5 @@
+> 历史记录：保留当时输入、接口与测试结果。文中 .runtime 图片链接为当时私有产物，当前工作树中已不存在；不作为本次验证证据。音乐分析版本已移除旧 review/pass/fail/judge_error 链；本文旧判决及接口不代表当前行为。当前观察接口见 [omni-lens](omni-lens.md)，新验证见 [音乐分析验证](music-perception-validation.md)。
+
 # Qwen 敲击计数：音频与图像对照
 
 日期：2026-10-08。延续 [音频请求诊断](qwen-knocking-diagnosis.md)，固定同一原始录音和最终输出，检验加入波形图、时频谱图能否数对敲击次数。

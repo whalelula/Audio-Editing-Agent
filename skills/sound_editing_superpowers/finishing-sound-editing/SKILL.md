@@ -7,7 +7,7 @@ description: Use when the main audio task is ready for delivery, needs an explic
 
 This skill's workflow calls belong to the main agent. A delegated worker returns its bounded findings to the parent instead.
 
-Check the current request and plan: hard requirements supported by evidence, intended scope complete, relevant preservation checked, soft limitations accurately described. Intermediate preparation does not finish a larger editing request. Budget, elapsed effort, a successful tool or a positive review alone does not establish completion.
+Check the current request and plan: hard requirements supported by evidence, intended scope complete, relevant preservation checked, soft limitations accurately described. Intermediate preparation does not finish a larger editing request. Budget, elapsed effort, a successful tool or a favorable model description alone does not establish completion.
 
 ## Choose the truthful outcome
 
@@ -19,6 +19,8 @@ Check the current request and plan: hard requirements supported by evidence, int
 | Hard requirement failed, essential evidence missing or requested precision unsupported | `workflow_stop` with the concrete unmet condition. |
 
 Check output duration, peak and over_full_scale. Render adds no normalization or limiting; do not hide over-range samples or silently change a requested exact gain. If clipping avoidance is a hard criterion, resolve that conflict or stop. Soft limitations must not be presented as a fully achieved improvement.
+
+Provide optional `evidence_ids` containing registered observation IDs that support the summary. Preserve identity, actual coverage, method/model provenance and any partial generation or disagreement in the conclusion. Estimates must be named as estimates; an uncertain count must not become exact in the final response. Cache reuse supplies the same evidence, not a fresh corroboration. `workflow_finish` validates references and current render identity; it does not judge quality, infer missing checks or generate audio.
 
 When arrangement affects balance or timing, use reviewing-audio on the final audio. If playback changes after review/export, refresh the affected evidence and render before finishing. A stale render or unchanged original Playlist cannot stand in for a newly created asset. Workflow tools do not render or review for you.
 

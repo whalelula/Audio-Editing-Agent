@@ -40,13 +40,13 @@
 
 ## 插件与权限
 
-音频插件为 separation、editing、generation、dsp、playing、omni-lens。dsp 提供 `dsp_apply`，把裁切、增益、速度和音高变化固定到新素材，不修改 Playlist；playing 提供片段操作和 `mixing_render`，支持素材起点与终点。独立 workflow 插件提供 `workflow_finish` 和 `workflow_stop`；三个模型能力插件分别提供对应的 SAM、AuK、Stable Audio 和 ACE-Step 工具；omni-lens 提供听音、转录和可选评审。每个插件只注册配置允许且归属自己的工具。两种入口只等待实际启用的插件；没有可用工具的插件不会加载。
+音频插件为 separation、editing、generation、dsp、playing、omni-lens。dsp 提供 `dsp_apply`，把裁切、增益、速度和音高变化固定到新素材，不修改 Playlist；playing 提供片段操作和 `mixing_render`，支持素材起点与终点。独立 workflow 插件提供 `workflow_finish` 和 `workflow_stop`；三个模型能力插件分别提供对应的 SAM、AuK、Stable Audio 和 ACE-Step 工具；omni-lens 提供听音、转录、独立 A/B 观察及可选音乐分析。每个插件只注册配置允许且归属自己的工具。两种入口只等待实际启用的插件；没有可用工具的插件不会加载。
 
 默认、speech 和 all-audio 配置均启用 DSP。设置 `plugins.dsp.enabled=false` 可隐藏并禁止其公开工具，Playing 的底层处理不受影响。DSP 不依赖模型服务，只消耗普通音频工具调用额度。子 Agent 可生成 DSP 候选，不能修改 Playing。
 
 工具通过仅监听本机的 Python 服务调用，携带本次运行的授权 token。模型只能使用已有项目资产 ID，不能访问任意文件。主 Agent 独占播放修改和任务结束权限，子 Agent 只能分析、评审或产生候选资产。
 
-`dsh.subagents.max_parallel` 默认 2，允许前台子任务并行；主 Agent 等待返回后继续。Python 音频调用仍由工程锁串行执行。音频问答和评审按显式调用执行，转录与 AuK 共用缓存。`workflow_stop(reason)` 属于 workflow 插件，用于任务关键信息不足时以 `uncertain` 结束；停止后禁止进一步修改或导出，收尾保留停止报告且不生成 `output.wav`。
+`dsh.subagents.max_parallel` 默认 2，允许前台子任务并行；主 Agent 等待返回后继续。Python 音频调用仍由工程锁串行执行。音频问答与独立比较按显式调用执行，转录与 AuK 共用缓存。`workflow_stop(reason)` 属于 workflow 插件，用于任务关键信息不足时以 `uncertain` 结束；停止后禁止进一步修改或导出，收尾保留停止报告且不生成 `output.wav`。
 
 ## 提示与官方 skills
 
@@ -120,7 +120,7 @@
 
 ## 完成条件
 
-Agent 显式调用 `workflow_finish(summary, render_id?)` 后，任务状态为 `completed`；可选评审单独保存在 `review`。结束工具不评审、不渲染、不依据评审分数判断。speech skill 要求成功修改音频后导出；分析或无需修改的任务允许只提供 summary。仅结束对话而未明确完成，状态为 `incomplete`。旧导出不能完成已变化的 Playlist。仅 `completed` 表示任务完成，听评的 `pass` 不作为任务状态。
+Agent 显式调用 `workflow_finish(summary, render_id?, evidence_ids?)` 后，任务状态为 `completed`；可引用已登记 observation IDs。结束工具验证引用和当前导出身份，不渲染、不自动判定质量。speech skill 要求成功修改音频后导出；分析或无需修改的任务允许只提供 summary。仅结束对话而未明确完成，状态为 `incomplete`。旧导出不能完成已变化的 Playlist。仅 `completed` 表示任务完成，模型观察不作为自动任务判决。
 
 ## 原生子 Agent
 

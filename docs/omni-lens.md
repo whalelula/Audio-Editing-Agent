@@ -1,51 +1,63 @@
 # omni-lens
 
-omni-lens 是 dsh 的音频理解插件。启动任务时不自动听音频，LLM 根据工具说明和 当前配置的 skill 决定调用。插件只观察，不生成音频、不改变 AudioClip。
+omni-lens 提供按需音频观察与音乐分析。DSH 选择工具，根据事实和数值证据说明结论；插件不生成音频、不改变播放，也不判定任务成功。
 
-## 观察工具
+## 工具
 
-| 工具 | 必需输入 | 可选输入 | 结果 |
-| --- | --- | --- | --- |
-| `omni_listen` | `question`，以及 `sample_id` / `render_id` 二选一 | `start_seconds` / `end_seconds` | 回答、分窗结果、实际观察范围、模型信息 |
-| `omni_transcribe` | `sample_id` / `render_id` 二选一 | `start_seconds` / `end_seconds` | 原语言转录、实际观察范围、模型信息 |
-| `omni_review` | `criteria`，以及 `sample_id` / `render_id` 二选一 | 观察范围、参考 ID 和独立参考范围 | 状态、依据、修改建议和评审 ID |
-| `omni_measure` | `sample_id` / `render_id` 二选一 | 观察范围、参考 ID 和独立参考范围 | 时长、采样峰值、RMS；有参考时返回增益拟合和残差 |
-| `omni_beats` | `sample_id` / `render_id` 二选一 | 无 | 完整音频的拍点、强拍和中位 BPM 估计；配置本地模型后才可用 |
+| 工具 | 输入与范围 | 返回 |
+| --- | --- | --- |
+| `omni_listen` | 一个 sample/render、具体问题、可选原素材秒数范围 | Qwen 回答、分窗、实际范围、模型与 observation_id |
+| `omni_transcribe` | 一个 sample/render、可选范围 | 原语言语音转录、实际范围；局部与全文缓存分开 |
+| `omni_compare` | A 与 B 的 ID、同一中性问题、各自独立范围 | 分别调用 Qwen 得到 A、B 观察；无合并判决 |
+| `omni_measure` | 一个 sample/render，可选参考及独立范围 | 时长、采样峰值、RMS；有参考时增益拟合与残差 |
+| `omni_beats` | 一个完整 sample/render；需配置 BeatThis | 拍点、强拍、BPM 估计 |
+| `omni_music_transcribe` | 一个 sample/render、可选范围与 instrument groups；最多 30 秒 | MuScriptor 音符估计；完整结果登记不可变 MIDI |
+| `omni_music_analyze` | A 与可选 B、中性音乐问题、各自独立范围；每侧最多 30 秒 | MOSS 原生有序 A/B 观察、生成状态、范围与来源 |
+| `dsp_midi_summary` / `dsp_midi_query` | 已登记的 midi_id；查询分页每页最多 500 | 有界统计或与所选范围重叠的音符估计 |
+| `dsp_midi_compare` | 两个 midi_id、明确起音/结束容差 | 匹配/未匹配音符、乐器差异与比较参数 |
+| `dsp_transients` / `dsp_envelope` | 一个 sample/render、可选范围 | 能量/频谱瞬态候选；RMS 包络、到峰时间、有界衰减 |
 
-局部观察使用原始素材的秒数，不创建新素材。`observed` 返回实际取样范围；分窗时间也转换为原始素材坐标。参考范围使用 `reference_start_seconds` / `reference_end_seconds`，不自动沿用待评音频的范围。局部转录与全文缓存分开，不影响 AuK 使用的全文转录。
+工具仅接受当前工程的 ID，不接受任意文件路径。仅启用对应模型后才开放 MuScriptor/MOSS 工具；默认及 all-audio 不启用这两个模型。`music-perception` profile 只开放音乐模型、数值分析、检查/渲染与完成工具，默认不开放 Qwen 问答或 `omni_compare`。需要 Qwen 独立比较时在本机配置中显式加入相应工具。
 
-`omni_measure` 不调用 Qwen。参考比较以两个所选片段的起始样本对齐，不进行语义或时间校准；增益拟合和残差不能代替内容质量判断。采样峰值不是 true peak，RMS 不是 LUFS。
+```bash
+./scripts/setup_env.sh --models muscriptor moss_music --config /path/to/local.json
+./run --config config/profiles/music-perception.json chat
+```
 
-`omni_beats` 使用 BeatThis 的本地权重，在可终止的 CPU 子进程中按需运行，不启动常驻 GPU 服务。短片段、弱节奏和起拍可能造成歧义，模型估计不是标注真值。配置示例（路径应改为已有环境和权重）：
+先填写本机环境、权重与设备；安装不下载权重。[模型说明](../speech_agent/models/README.md)和 [MOSS 安装说明](moss-music.md)提供参数。
+
+## 事实、估计与比较
+
+先问实际可观察的内容，再由 DSH 对照任务要求。模型问题不得包含预期数量、已知删音/移调结果或希望得到的结论。Qwen 比较对两侧分别询问同一问题；MOSS 原生 `audio_data=[A,B]` 保留顺序，但描述及 A/B 归属仍可能错误。不同方法的冲突必须披露，不能挑选有利答案或反复询问至得到肯定。
+
+MIDI 音符数是模型转录估计，能量/频谱瞬态数是检测候选数，均不是准确的声学事件计数。瞬态可能分裂、合并或漏掉事件。音色相近不能证明节奏、音符或事件完整保留。空转录也可能是漏检，不能推断静音。`dsp_envelope` 的到峰时间不是物理起音时间，有界/被截断的衰减不是 RT60。采样峰值不是 true peak，RMS 不是 LUFS。
+
+MIDI 比较以各自观察范围的起点为零，按准确 pitch 与一对一时间容差匹配，不自动对齐、移调或拉伸。offset 容差为绝对秒数与参考音符时长比例的较大值，鼓音及合成/被截断结束时间不参与 offset 匹配门槛。匹配差异可能来自真实编辑或转录误差，需要结合其他证据解释。`end_estimated` 标识合成或裁边结束；乐器标签也可能错误。SMF 中 velocity/tempo 为占位值，不是预测结果。
+
+`omni_measure` 不调用语言模型。参考片段按所选起始样本对齐，不搜索语义对齐或时间位移；gain 拟合及残差仅描述波形差异。BeatThis 使用本地权重、可终止的 CPU 进程，不增加常驻 GPU 服务。短片段、弱节奏、起拍和变速可能造成歧义。
 
 ```json
 {"beats": {"python": "/path/to/beat-env/bin/python", "checkpoint": "/path/to/beat_this-final0.ckpt", "timeout_seconds": 120}}
 ```
 
-该工具不会自动安装依赖或下载权重。
+工具不自动安装依赖或下载权重。
 
-输入必须是当前工程中的 ID，不接受任意文件路径。原始输入、分离后的 target/residual、编辑输出、历史导出都可用于问答和自由评审。评审不判断该音频是否可作为当前交付；完成工具在指定导出时检查它是否匹配当前播放。
+## 时间、来源与保存
 
-每次问答和评审都实际调用 Qwen；结果保存在本轮 `observations` / `reviews` 中，旧结论不会被删除。转录按本轮不可变音频 ID 缓存，AuK 内部 PE 使用同一缓存。AuK 编辑或参考声音生成仍会自动获取缺失的转录，纯文本 TTS 不需要。
+`start_seconds` / `end_seconds` 使用输入对象的原素材秒数，`observed` 保存实际帧范围与覆盖；B 使用 `reference_start_seconds` / `reference_end_seconds` 独立选择。局部观察不产生编辑素材，也不能证明范围外内容。
 
-## 工具能力与行为指导
+MIDI、BeatThis、DSP 返回的时间已经换算为 source seconds，不可再次加 offset。MOSS 回答内的时间仍为各自 excerpt seconds；报告原素材时间时使用对应输入的 `source_offset_seconds` 加一次。安排播放时还需按 Clip 的 source_offset、position 与 playback_rate 换算。
 
-工具不要求“先分析再编辑”，也没有 `correction` 参数。LLM 可以重复生成、调整指令或继续编辑已有候选；统一音频 skills 要求任务针对性分析、采用生成或编辑候选前验证目标和保留内容，以及重组后验证实际交付音频。纯数值调整核对参数和输出峰值，不机械增加转录。规则由 skill 指导，不作为结束工具中的质量门槛。
+MuScriptor/MOSS 拒绝超过 30 秒的每个输入，不默默截尾。部分生成必须披露 `completion_status` 与覆盖范围；MuScriptor 部分结果不登记完整 MIDI。完整 MIDI 只绑定一个 sample_id/render_id 和源帧范围，不支持外部 MIDI 导入、编辑或重合成。音频发生变化后须重新分析，不能把旧 MIDI 绑定到新输出。
 
-配置 `limits.max_tool_calls` 与 `limits.max_engine_calls` 限制音频工具和引擎调用量，默认分别为 60 和 15；每轮重新计数。一次 SAM 内部候选搜索算一次引擎调用。主 Agent 与子 Agent 共用本轮音频预算；官方 skill、todo、委派工具本身不占音频预算，任务总时限仍生效。
+完整音乐结果按音频身份、范围、参数、模型配置与来源缓存，缓存命中不增加引擎调用；它重复原有证据，不构成独立印证。完整观察和 MIDI 在取消、复制、重新打开后保留。普通 Qwen 听音每次请求实际推理；语音转录与 AuK PE 共用本轮缓存。AuK 缺少转录时仍会自动转录，纯文本 TTS 不需要。
 
-评审标准由调用者显式提供；只问“是否更清晰”不能代表整个用户任务。完整验证应说明目标和保留项，并提供相应参考。返回 `pass`、`fail`、`uncertain` 或 `judge_error`。不再支持 purpose 参数；历史记录仍可读取。`workflow_finish` 不代替 LLM 评审。
+## 完成与预算
 
-显式完成任务后，任务为 `completed`，CLI 返回退出码 0，交互会话保存本轮播放修改。评审结论与完成状态分开，不作为保存门槛；未评审时报告中的 `review` 为 null。评审失败不会锁住后续编辑。不要把完成导出解释为质量已验证，也不要把评审器本身的不确定或出错解释为确定的音频缺陷。
+`workflow_finish(summary, render_id?, evidence_ids?)` 接受已登记 observation IDs，并在有 render 时检查当前播放快照。DSH 在 summary 中说明变化、依据、估计、冲突和限制；程序不增加自动质量门槛，不从观察自动推断成功。`completed` 与 CLI 退出码 0 表示显式完成，不等于声音质量保证。服务错误、部分生成或模型不确定也不能被描述成确定的音频缺陷。
 
-## 配置和记录
+默认每轮最多 60 次音频工具调用、6 次引擎调用。音乐真实模型调用占引擎预算，缓存和 CPU 测量不占；主 Agent 与子 Agent 共用音频预算。官方 skill/todo/委派本身不占音频预算，任务总时限仍适用。重复编辑或修正由证据决定，无固定修正次数。
 
-沿用 `qwen.provider`，默认 `remote`，可显式选择 `cloud`。远端和 Qwen-MM-Plugins 云端请求共用工具接口，不自动切换服务。连接、密钥、超时配置见 [Qwen 配置](qwen.md)。
+旧 `omni_review`、review_id/reviews、pass/fail/judge_error 评审链已删除，无兼容别名或工程迁移。SAM 内部候选排序使用的 Judge 保留，与任务质量判断无关。历史诊断保留当时结果，应按对应版本解读。
 
-运行启动只检查 DeepSeek 凭据，不预先检查 Qwen 连通性或读取云端 Qwen 密钥。实际调用 omni-lens 或 AuK 自动转录时才需要 Qwen；`doctor` 仍可主动检查远端服务。
-
-单次远端上传上限为 60 秒。长音频问答、转录和普通比较完整分窗；A/B 比较把两段音频及静音间隔一起计入上限。TTS 全文完整性与声音参考无法在预算内完整判断时返回不确定，不假装已验证。
-
-本次只接收音频，不增加视频、图片或本地 Qwen 权重部署。旧 `perception_describe`、`review_result` 工具入口及一次修正状态已移除；历史实验记录保持原貌。
-
-评审不再根据操作来源自动推断生成类型或参考。主 Agent 根据任务明确选取参考；需要多个参考时分别验证对应要求。证据只有在对象一致、范围覆盖、问题相关且可追溯时才可复用。输入观察不能证明新输出满足要求；同一素材的内容事实也不能证明改动后的播放音量正确。
+Qwen 连接与超时见 [Qwen 配置](qwen.md)；真实能力、显存和已知错误见 [音乐分析验证](music-perception-validation.md)。

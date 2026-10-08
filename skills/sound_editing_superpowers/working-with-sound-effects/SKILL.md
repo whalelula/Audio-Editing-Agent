@@ -9,6 +9,10 @@ Identify what should be added, removed or changed and what must remain: source t
 
 Use focused listening rather than a transcript to establish nonverbal sound facts. “The loudest complete event” requires identifying events and comparing their extent and level; a global peak alone does not identify the event. “Second knock” requires a reliable occurrence and time interval, not a guessed timestamp.
 
+For preservation comparisons, ask the same neutral question of A and B with `omni_compare`; do not include expected counts or tell the model which events should be missing. Use `dsp_transients` to obtain both energy and spectral candidate times/counts and `dsp_envelope` for waveform shape where useful. Report the method, selected source range and contradictory estimates. Candidates can split one event or miss/merge events; neither their count nor a language model's count is an exact acoustic count. MIDI notes are musical transcription estimates and should not be used as a sound-event counter.
+
+Broadly similar timbre does not prove the original event sequence was preserved. When independent evidence shows a substantial loss, do not describe all events as preserved. If an exact required count or event location remains unverified, disclose that uncertainty instead of choosing the most convenient estimate.
+
 ## Prepare a suitable result
 
 - For standalone sound/ambience generation, specify audible source, texture, requested duration and prohibited content. Avoid accidental speech or music when the user excludes them.
