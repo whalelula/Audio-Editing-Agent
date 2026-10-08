@@ -42,9 +42,9 @@ def call(service, name, **args):
     return service.call(name, args)
 
 
-def test_omni_catalog_has_five_tools_and_no_old_policy_arguments():
+def test_omni_catalog_retains_review_and_adds_optional_music_tools():
     assert {name for name, t in CATALOG.items() if t['plugin'] == 'omni-lens'} == {
-        'omni_listen', 'omni_transcribe', 'omni_review', 'omni_measure', 'omni_beats'}
+        'omni_listen', 'omni_transcribe', 'omni_review', 'omni_measure', 'omni_beats', 'omni_music_transcribe', 'omni_music_analyze'}
     assert 'perception_describe' not in CATALOG and 'review_result' not in CATALOG
     assert all('correction' not in t['input_schema']['properties'] for t in CATALOG.values())
 

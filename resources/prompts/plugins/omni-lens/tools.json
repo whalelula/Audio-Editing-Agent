@@ -18,5 +18,11 @@
   "omni_beats": {
     "description": "Estimate musical beats and downbeats in one complete project asset or render with local BeatThis. Supply exactly one sample_id or render_id. Returns source-second positions and estimated median BPM. Model estimates may be ambiguous on short clips, pickups, tempo changes or weak rhythm; verify relevant boundaries by listening before arranging events. No audio generation or playback changes. Available only when a local beat model is configured.",
     "parameter_descriptions": {}
+  },
+  "omni_music_transcribe": {
+    "description": "Estimate musical notes/instrument groups with MuScriptor in an explicitly selected input of at most 30 seconds. A complete generation registers immutable MIDI bound to this sample/render and source-frame interval; partial results register no complete MIDI. Notes/times/instruments are estimates, and an empty transcription is not proof of silence. Returned times already use source seconds; cache reuse is not independent evidence."
+  },
+  "omni_music_analyze": {
+    "description": "Ask MOSS-Music a neutral factual musical question about audio A and optional B, each independently at most 30 seconds. Do not supply expected counts, changes or a desired conclusion. Native A/B order is retained; disclose partial generation, coverage, provenance and disagreement with other evidence. Answer timestamps remain local to each excerpt: use its source offset once. Never a quality verdict."
   }
 }

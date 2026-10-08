@@ -71,6 +71,7 @@ class TurnTransaction:
             result.update(turn_id=self.id, instruction=self.instruction, committed=committed)
             after = copy.deepcopy(candidate if committed else self.before)
             after['assets'].update(candidate['assets'])
+            after['midi_assets'].update(candidate['midi_assets'])
             if committed and (result.get('output_path') or candidate['playlist'] != self.playlist_at_start):
                 after['current_output_path'] = result.get('output_path')
             write_json(after_path, after)

@@ -9,6 +9,7 @@ import signal
 import subprocess
 import tempfile
 import threading
+import time
 import uuid
 
 
@@ -23,13 +24,18 @@ class EngineTimeout(EngineError):
 class JsonlWorker:
     """One serialized, persistent process. Timeout kills it; never retries inference."""
 
-    def __init__(self, command, *, timeout=1800, log_path=None, cwd=None, env=None):
+    def __init__(self, command, *, timeout=1800, log_path=None, cwd=None, env=None,
+                 cleanup_timeout=30):
         self.command = [str(x) for x in command]
         self.timeout = float(timeout)
+        self.cleanup_timeout = float(cleanup_timeout)
+        if not math.isfinite(self.cleanup_timeout) or self.cleanup_timeout <= 0:
+            raise ValueError('cleanup_timeout must be positive and finite')
         self.log_path = Path(log_path or Path(tempfile.gettempdir()) / f'speech-worker-{uuid.uuid4().hex}.log')
         self.cwd = cwd
         self.env = env
         self.process = None
+        self._cleanup_process = None
         self._log = None
         self._lock = threading.RLock()
         self._process_lock = threading.RLock()
@@ -67,6 +73,8 @@ class JsonlWorker:
             epoch = self._cancel_epoch
         with self._lock:
             with self._process_lock:
+                if self._cleanup_process is not None:
+                    raise EngineError('Owned worker cleanup incomplete; close it successfully before reload')
                 if cancellation is not None and cancellation.is_set():
                     raise EngineError('Engine request was cancelled before execution')
                 if epoch != self._cancel_epoch:
@@ -99,6 +107,8 @@ class JsonlWorker:
                 self.close()
                 raise EngineError(f'Invalid engine protocol; log: {self.log_path}') from exc
             if not response.get('ok'):
+                if response.get('fatal'):
+                    self.close()
                 raise EngineError(str(response.get('error', 'Engine operation failed')))
             with self._process_lock:
                 if self.process is not process:
@@ -108,21 +118,45 @@ class JsonlWorker:
     def cancel(self):
         """Interrupt in-flight inference without waiting for the request lock."""
         with self._process_lock:
-            process = self.process
+            process = self.process or self._cleanup_process
             self.process = None
             if process is not None:
                 self._cancel_epoch += 1
-                if process.poll() is None:
+                self._cleanup_process = process
+                deadline = time.monotonic()+self.cleanup_timeout
+                # The owned leader may have exited while descendants still live.
+                # Only signal this exact worker's group, never the caller's group.
+                if process.pid != os.getpgrp():
+                    group_killed = False
                     try:
                         os.killpg(process.pid, signal.SIGTERM)
-                        process.wait(timeout=1)
+                        process.wait(timeout=min(1, self.cleanup_timeout))
                     except subprocess.TimeoutExpired:
                         os.killpg(process.pid, signal.SIGKILL)
+                        group_killed = True
                         # Large model allocations can take seconds to release even
                         # after SIGKILL. Reaping is separate from the 1s grace period.
-                        process.wait(timeout=30)
+                        try:
+                            process.wait(timeout=max(.001, deadline-time.monotonic()))
+                        except subprocess.TimeoutExpired as exc:
+                            raise EngineTimeout('Owned worker cleanup exceeded its time budget; reload blocked') from exc
                     except ProcessLookupError:
-                        process.wait(timeout=30)
+                        try:
+                            process.wait(timeout=max(.001, deadline-time.monotonic()))
+                        except subprocess.TimeoutExpired as exc:
+                            raise EngineTimeout('Owned worker cleanup exceeded its time budget; reload blocked') from exc
+                    finally:
+                        # An exited leader does not prove its scheduler children
+                        # exited. Finish termination of this owned group as well.
+                        if not group_killed:
+                            try:
+                                os.killpg(process.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                    # SIGKILL only queues termination. Confirm scheduler children
+                    # have stopped before releasing admission to a new worker.
+                    self._wait_group_exit(process.pid, deadline)
+                self._cleanup_process = None
                 # Killed child closes stdout, wakes the reader and the waiting request.
                 # Identity is cleared before waiting so an already queued result cannot
                 # report a cancelled operation as successful.
@@ -132,6 +166,27 @@ class JsonlWorker:
             if self._log:
                 self._log.close()
                 self._log = None
+
+    @staticmethod
+    def _wait_group_exit(pgid, deadline):
+        """Read only the original owned PGID; zombies no longer own GPU resources."""
+        while True:
+            live = []
+            for entry in Path('/proc').iterdir():
+                if not entry.name.isdecimal():
+                    continue
+                try:
+                    fields = (entry/'stat').read_text().rsplit(')', 1)[1].split()
+                    if int(fields[2]) == pgid and fields[0] != 'Z':
+                        live.append(int(entry.name))
+                except (FileNotFoundError, ProcessLookupError, PermissionError):
+                    continue
+            if not live:
+                return
+            remaining = deadline-time.monotonic()
+            if remaining <= 0:
+                raise EngineTimeout('Owned worker group cleanup exceeded its time budget; reload blocked')
+            time.sleep(min(.01, remaining))
 
     def close(self):
         self.cancel()
@@ -227,6 +282,32 @@ class EngineManager:
             'op':'generate','source_path':source,
             'instruction':instruction,'output_dir':output,'operation':operation,'seed':seed,**arguments,
         })
+
+    def music_transcribe(self, source_path: str, output_dir: str,
+                         instruments: list[str] | None = None) -> dict:
+        """Analyze a materialized <=30s excerpt; all returned times are local."""
+        import soundfile as sf
+        from speech_agent.models.muscriptor.contracts import validate_request
+        source = Path(source_path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        info = sf.info(source)
+        instruments = validate_request(info.frames/info.samplerate, instruments)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        return self._worker('muscriptor').request(dict(op='transcribe',
+            source_path=str(source), output_dir=str(output), instruments=instruments))
+
+    def music_analyze(self, source_path: str, question: str, output_dir: str,
+                      reference_path: str | None = None) -> dict:
+        from speech_agent.models.moss_music.contracts import audio_inputs, validate_question
+        question = validate_question(question)
+        inputs = audio_inputs(source_path, reference_path, check_samples=True)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        return self._worker('moss_music').request(dict(op='analyze',
+            source_path=inputs[0]['path'], question=question, output_dir=str(output),
+            reference_path=inputs[1]['path'] if len(inputs)==2 else None))
 
     def cancel(self):
         # Terminal task cancellation also prevents a delayed transcription request

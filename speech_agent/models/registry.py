@@ -15,6 +15,7 @@ class InstallationSpec:
     module: str
     imports: tuple[str, ...] = ()
     devices: tuple[str, ...] = ('device',)
+    source_paths: tuple[str, ...] = ('src', '.')
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,7 @@ class ModelSpec:
     installed_defaults: Mapping = field(default_factory=dict)
     provenance: str | Callable | None = None
     validation: ValidationSpec | None = None
+    enabled_by_default: bool = True
 
     @property
     def fields(self):
@@ -74,7 +76,8 @@ def model_names():
 
 
 def enabled_engines(config):
-    values = config.get('model_services', {}).get('enabled', list(MODELS))
+    defaults = [name for name, spec in MODELS.items() if spec.enabled_by_default]
+    values = config.get('model_services', {}).get('enabled', defaults)
     if (not isinstance(values, list) or any(not isinstance(v, str) or v not in MODELS for v in values)
             or len(set(values)) != len(values)):
         raise ValueError('model_services.enabled must list distinct known engine names')
@@ -281,4 +284,44 @@ register_model(ModelSpec(
     assets='speech_agent.models.ace_step.checks:asset_checks',
     provenance='speech_agent.models.ace_step.checks:weight_provenance',
     installed_defaults={'checkpoint_root': 'ace_step/checkpoints'},
+))
+
+register_model(ModelSpec(
+    name='muscriptor', runtime='speech_agent.models.muscriptor.runtime:MuScriptorRuntime',
+    operation='transcribe', port=18006, arguments=frozenset({'instruments'}),
+    field_types={'checkpoint': 'nullable_text', 'device': 'text', 'offline': 'bool',
+                 'python': 'nullable_text', 'service_url': 'text', 'timeout': 'number',
+                 'worker_log': 'nullable_text', 'source_revision': 'text'},
+    defaults={'service_url': 'http://127.0.0.1:18006', 'device': 'cuda:0',
+              'timeout': 1800, 'offline': True,
+              'source_revision': '7f213afecf23bd6a1b8672aa223690ee9807cefb'},
+    installation=InstallationSpec(source='muscriptor', python='muscriptor',
+        packages='dependencies/environments/muscriptor.lock',
+        conda='dependencies/environments/muscriptor.conda.lock', module='muscriptor',
+        imports=(), devices=('device',)),
+    validate='speech_agent.models.muscriptor.checks:validate_config',
+    assets='speech_agent.models.muscriptor.checks:asset_checks',
+    provenance='speech_agent.models.muscriptor.checks:weight_provenance',
+    validation=ValidationSpec('speech_agent.models.muscriptor.validation:validate', requires_audio=True),
+    enabled_by_default=False,
+))
+
+register_model(ModelSpec(
+    name='moss_music', runtime='speech_agent.models.moss_music.runtime:MossMusicRuntime',
+    operation='analyze', port=18007, arguments=frozenset({'question','reference_path'}),
+    field_types={'checkpoint':'nullable_text','device':'text','offline':'bool',
+        'python':'nullable_text','service_url':'text','timeout':'number','worker_log':'nullable_text',
+        'internal_port':'int','startup_timeout':'number'},
+    defaults={'service_url':'http://127.0.0.1:18007','device':'cuda:0','timeout':1800,
+              'startup_timeout':300,'internal_port':28007,'offline':True},
+    installation=InstallationSpec(source='moss_music',python='moss_music',
+        packages='dependencies/environments/moss_music.lock',
+        conda='dependencies/environments/moss_music.conda.lock',module='sglang',
+        imports=(),devices=('device',),source_paths=('python',)),
+    validate='speech_agent.models.moss_music.checks:validate_config',
+    assets='speech_agent.models.moss_music.checks:asset_checks',
+    provenance='speech_agent.models.moss_music.checks:weight_provenance',
+    validation=ValidationSpec('speech_agent.models.moss_music.validation:validate',requires_audio=True),
+    installed_defaults={'checkpoint':'moss_music/checkpoints'},
+    enabled_by_default=False,
 ))

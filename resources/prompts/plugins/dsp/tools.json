@@ -9,5 +9,20 @@
       "/properties/playback_rate": "Speed multiplier from 0.01 to 100, default 1. A value of 2 halves duration without changing pitch.",
       "/properties/pitch_semitones": "Independent pitch shift from -48 to 48 semitones, default 0; does not change duration."
     }
+  },
+  "dsp_midi_summary": {
+    "description": "Return bounded statistics for registered immutable estimated MIDI bound to its original source and observed interval. Estimated notes/instrument groups are not exact acoustic event counts; use dsp_midi_query for the observed source identity and range."
+  },
+  "dsp_midi_query": {
+    "description": "Query interval-overlapping registered estimated notes in source seconds with offset/limit pagination (max 500 per page). Times already include the source offset. Synthetic/clipped note ends may be marked end_estimated; notes remain tied to their original source/range."
+  },
+  "dsp_midi_compare": {
+    "description": "Compare two registered estimated MIDI assets relative to their own observed interval starts, using exact pitch and explicit onset/offset tolerances and one-to-one matching. No inferred alignment, transposition or time stretch. Report matched/unmatched estimates, tolerances, provenance and instrument differences; this is numerical evidence, not a quality verdict."
+  },
+  "dsp_transients": {
+    "description": "Measure independent energy and spectral transient candidates in an explicit audio range. Returned source timestamps and counts are detector candidates, not exact acoustic event counts or physical attacks. Keep differing estimates visible; waveform peaks do not identify semantic events."
+  },
+  "dsp_envelope": {
+    "description": "Measure RMS envelope, time to peak and censored decay for an audio range. Optional candidate_times are source seconds; measurements are not physical attack time or RT60."
   }
 }

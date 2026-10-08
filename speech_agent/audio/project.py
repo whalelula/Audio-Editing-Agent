@@ -5,6 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 import copy
 import json
+import math
+import os
 import shutil
 import threading
 import time
@@ -22,7 +24,7 @@ class Project:
         self.ffmpeg_path = None
         self.lock = threading.RLock()
         self.state = json.loads((self.root / 'project.json').read_text())
-        if self.state.get('version') != 5:
+        if self.state.get('version') != 6:
             raise ValueError(f"Unsupported project version {self.state.get('version')}. "
                              'Create a new project; old projects are not migrated.')
 
@@ -42,9 +44,9 @@ class Project:
                 data, sr = sf.read(path, dtype='float32', always_2d=True)
                 AudioSample(data, sr)
         root.mkdir(parents=True, exist_ok=True)
-        for name in ('assets', 'renders', 'events', 'work', 'logs'):
+        for name in ('assets', 'midi', 'renders', 'events', 'work', 'logs'):
             (root / name).mkdir(exist_ok=True)
-        state = dict(version=5, assets={}, playlist=Playlist.new_state(),
+        state = dict(version=6, assets={}, midi_assets={}, playlist=Playlist.new_state(),
                      original_sample_id=None, reference_sample_id=None,
                      render_limits=limits)
         write_json(root / 'project.json', state)
@@ -99,6 +101,75 @@ class Project:
         path = self.root / record['file_path']
         data, sr = sf.read(path, dtype='float32', always_2d=True)
         return AudioSample(data, sr, str(path), sample_id)
+
+    def add_midi(self, notes, *, observed, model, parameters, warnings=None, cache_key=None):
+        """Publish immutable derived files only after validation and both writes."""
+        from . import midi
+        observed = midi.validate_observed(observed)
+        if 'sample_id' in observed:
+            source = self.state['assets'].get(observed['sample_id'])
+            if source is None:
+                raise ValueError('MIDI sample_id is not a project asset')
+            frames, sr = source['frames'], source['sample_rate']
+        else:
+            identifier = observed['render_id']
+            if Path(identifier).name != identifier:
+                raise ValueError('Invalid render_id')
+            path = self.root / 'renders' / f'{identifier}.wav'
+            if not path.is_file():
+                raise ValueError('MIDI render_id is not a project render')
+            info = sf.info(path)
+            frames, sr = info.frames, info.samplerate
+        if not math.isclose(observed['source_duration_seconds'], frames / sr, abs_tol=1e-9):
+            raise ValueError('Observed duration does not describe the project source')
+        for key in ('start_seconds', 'end_seconds'):
+            if not math.isclose(observed[key] * sr, round(observed[key] * sr), abs_tol=1e-6):
+                raise ValueError('Observed interval must use source frame boundaries')
+        canonical = midi.canonical_notes(notes, observed)
+        if warnings is not None and (not isinstance(warnings, list) or any(not isinstance(w, str) for w in warnings)):
+            raise ValueError('warnings must be a list of strings')
+        if cache_key is not None and (not isinstance(cache_key, str) or not cache_key):
+            raise ValueError('cache_key must be a nonempty string or None')
+        if not isinstance(parameters, dict):
+            raise ValueError('parameters must be a record')
+        notices = list(warnings or []) + [midi.ESTIMATE_WARNING]
+        if any(n['is_drum'] for n in canonical):
+            notices.append('Drum ends use a synthetic 50ms duration, clipped to the observed end; not measured duration.')
+        identifier = new_id('midi')
+        record = dict(midi_id=identifier, notes_path=f'midi/{identifier}.json',
+                      midi_path=f'midi/{identifier}.mid', observed=observed,
+                      model=copy.deepcopy(model), parameters=copy.deepcopy(parameters),
+                      warnings=notices, cache_key=cache_key,
+                      summary=midi.midi_summary({'notes': canonical}))
+        json.dumps(record, allow_nan=False)
+        encoded = midi.serialize_midi(canonical)
+        with self.lock:
+            write_json(self.root / record['notes_path'], canonical)
+            destination = self.root / record['midi_path']
+            temporary = destination.with_suffix('.mid.tmp')
+            with temporary.open('xb') as handle:
+                handle.write(encoded)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, destination)
+            self.state['midi_assets'][identifier] = record
+            self.save('midi_added', {'midi_id': identifier})
+        return copy.deepcopy(record)
+
+    def midi(self, midi_id):
+        with self.lock:
+            record = copy.deepcopy(self.state['midi_assets'][midi_id])
+            record['notes'] = json.loads((self.root / record['notes_path']).read_text())
+            return record
+
+    def find_midi(self, cache_key):
+        if not isinstance(cache_key, str) or not cache_key:
+            raise ValueError('cache_key must be a nonempty string')
+        with self.lock:
+            for record in reversed(list(self.state['midi_assets'].values())):
+                if record.get('cache_key') == cache_key:
+                    return self.midi(record['midi_id'])
+        return None
 
     def clip(self, clip_id: str) -> AudioClip:
         record = copy.deepcopy(self.playlist.clips[clip_id])

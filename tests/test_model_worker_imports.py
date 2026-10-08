@@ -12,6 +12,7 @@ from speech_agent.models.clients import EngineError
     ('auk', 'Selected upstream AuK implementation'),
     ('ace_step', 'Missing or empty ACE-Step asset'),
     ('stable_audio', 'Stable Audio config path does not exist'),
+    ('muscriptor', 'Missing or empty local MuScriptor checkpoint'),
 ])
 def test_production_worker_reaches_real_adapter_validation(tmp_path, monkeypatch, engine, expected):
     repository = tmp_path/'external-model-repository'

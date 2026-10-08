@@ -5,6 +5,10 @@ import os
 from collections.abc import Mapping
 
 
+class FatalEngineError(RuntimeError):
+    """A poisoned runtime must be unloaded with all its owned subprocesses."""
+
+
 def redact_secrets(text: str, request: dict, environ: Mapping[str, str] | None = None) -> str:
     environ = os.environ if environ is None else environ
     names = {'DEEPSEEK_API_KEY', 'DASHSCOPE_API_KEY', 'LLM_API_KEY', 'OPENAI_API_KEY'}

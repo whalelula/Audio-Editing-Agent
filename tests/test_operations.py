@@ -25,7 +25,7 @@ def test_audio_objects_and_saved_state_have_only_audio_and_playback_fields(servi
     assert {f.name for f in dataclasses.fields(AudioClip)} == {
         'source', 'clip_id', 'position', 'source_offset', 'source_end', 'gain', 'playback_rate', 'pitch_semitones'}
     reopened = Project(service.project.root)
-    assert reopened.state['version'] == 5
+    assert reopened.state['version'] == 6
     assert set(reopened.state['assets'][reopened.original_sample_id]) == {
         'sample_id', 'file_path', 'sample_rate', 'frames', 'channels'}
     assert records(reopened) == []  # Importing is not model generation.

@@ -10,7 +10,7 @@ separation 插件提供 `sam-separation-tool`，editing 提供 `AuK-edit-tool`�
 ./run models stop                      # 释放 enabled 中的模型
 ```
 
-三个服务命令均可加 `--engine sam|auk|stable_audio|ace_step`；显式 `--engine all` 操作所有模型。单独指定模型不受 enabled 限制，方便停止之前启动的服务。使用额外配置时保持一致，例如 `./run --config config/test.json models start` 和 `./run --config config/test.json run ...`。
+三个服务命令均可加 `--engine sam|auk|stable_audio|ace_step|muscriptor|moss_music`；显式 `--engine all` 操作所有模型。单独指定模型不受 enabled 限制，方便停止之前启动的服务。使用额外配置时保持一致，例如 `./run --config config/test.json models start` 和 `./run --config config/test.json run ...`。
 
 ## 按需启用
 
@@ -24,7 +24,7 @@ run 和 chat 启动时加载 enabled 中的全部模型，即使对应工具被�
 
 ## 配置与存活时间
 
-服务地址分别为 `sam.service_url`、`auk.service_url`、`stable_audio.service_url`、`ace_step.service_url`，默认端口 18002、18003、18004、18005，仅监听 127.0.0.1。调用双方共享同机音频路径及 `model_services.state_dir`；默认记录位置是所选安装目录的 `model-services/`。不支持跨机器上传下载。
+服务地址分别为 `sam.service_url`、`auk.service_url`、`stable_audio.service_url`、`ace_step.service_url`，默认端口 18002、18003、18004、18005；可选 muscriptor/moss_music 分别为 18006/18007，仅监听 127.0.0.1。调用双方共享同机音频路径及 `model_services.state_dir`；默认记录位置是所选安装目录的 `model-services/`。不支持跨机器上传下载。
 
 启动服务会立即读取权重。AuK 保持现有 GPU 放置方式；SAM、CLAP 和 Judge 提前加载，仍按既有策略在 CPU/GPU 间搬运。这里“常驻”指模型进程和已加载权重存活，不意味着 SAM 所有组件一直占用显存。不改变候选数、评分、时间定位或精度。
 
@@ -57,3 +57,9 @@ ACE-Step 的 2B Base、VAE、文本编码器和 1.7B 音乐 LM 在同一服务�
 ## 独立实际验证
 
 `./run models validate --engine all --audio input.wav --device cuda:5 --output-dir .runtime/validation/models-new` 使用新私有目录和端口逐模型验证推理、加载复用及自有服务退出。`cuda:5` 仅为示例，应先查看当前 GPU。省略 `--engine` 选择 enabled。此命令保留默认服务，不需要预先执行 start；日志和音频不会在结束时删除。详见 [模型与会话验证](model-validation.md)。
+
+## 可选音乐分析服务
+
+`muscriptor` 与 `moss_music` 仅在 enabled 中显式选择后启动，分别供 `omni_music_transcribe` 和 `omni_music_analyze` 使用。完整结果与派生 MIDI 保存在工程中，正常完成、取消后及重新打开仍可读；模型调用消费引擎预算，缓存与 CPU 测量不消费。没有质量判决或自动重试。
+
+MOSS 包装服务拥有一个本机 SGLang 子进程组，内部端口默认 28007；取消、超时或关闭回收这个完整组，下次请求重新加载。单卡 BF16 配置与显存实测见 [MOSS](moss-music.md)及[音乐分析说明](music-analysis.md)。不自动驱逐其他服务、寻找空卡或采用其他人的进程。新增两模型最多占两张卡，实际放置须明确配置。

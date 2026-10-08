@@ -4,7 +4,7 @@
 
 `all_modality` 是长期维护的基础分支，日常代码修改和后续开发从该分支开始。服务器上的 `.worktrees/all_modality` 工作树长期保留，其 `.runtime` 自行保存固定版本的模型源码、DSH 依赖和 FFmpeg，不依赖临时工作树。GitHub 默认分支只决定新克隆和新建 PR 的默认目标，不会切换已有本地工作树。
 
-其他工作树可以只读复用这里版本固定的模型源码、npm 依赖及共享权重，但必须保留各自的 `installation.json`、项目插件编译目录、服务状态和会话输出。不要链接整个 `.runtime` 或整个 DSH 包目录；不同分支的插件和服务状态不可互相覆盖。需要升级共享依赖时建立新版本目录，保留仍被引用的旧版本。
+`music-perception` 依赖长期保留的 `all_modality`：只读复用其中四个编辑/分离模型的固定源码、DSH node_modules、FFmpeg 和共享权重；MuScriptor/MOSS 是本分支新增的独立依赖。其他工作树也可以只读复用这里版本固定的模型源码、npm 依赖及共享权重，但必须保留各自的 `installation.json`、项目插件编译目录、服务状态和会话输出。不要链接整个 `.runtime` 或整个 DSH 包目录；不同分支的插件和服务状态不可互相覆盖。需要升级共享依赖时建立新版本目录，保留仍被引用的旧版本。
 
 本机配置、凭据、权重、备份和运行结果继续留在 Git 之外。当前服务器的工作树共同依赖主工作树中的 `v1/.git`；保留 `all_modality` 时也必须保留这份 Git 数据。删除任何工作树或运行目录前，应检查是否仍被其他工作树引用。
 
@@ -16,7 +16,7 @@
 
 普通首次安装不要求权重或 API 密钥已经到位。安装完成后填写本机配置，再执行 `./run doctor`。缺权重与安装失败是不同状态；doctor 返回非零并列出具体缺项，不代表安装程序需要下载权重。
 
-`auk.python` / `sam.python` / `stable_audio.python` / `ace_step.python` 是复用现有 Conda 环境的可选设置：检查 Python、所有必需包和 VCS commit，额外安装的包可以保留；不一致时报告差异，不执行 pip 修改。新用户不填这些项，由安装程序创建环境。当前服务器的原有模型 Python 和私人权重位置已迁入忽略提交的本机配置。
+`auk.python` / `sam.python` / `stable_audio.python` / `ace_step.python` / `muscriptor.python` / `moss_music.python` 是复用现有 Conda 环境的可选设置：检查 Python、所有必需包和 VCS commit，额外安装的包可以保留；不一致时报告差异，不执行 pip 修改。新用户不填这些项，由安装程序创建环境。当前服务器的原有模型 Python 和私人权重位置已迁入忽略提交的本机配置。
 
 源码目录被修改时拒绝复用。安装失败不会发布成功记录；创建前保存在环境目录外的记录用于确认管理归属，可以再次执行同一命令完成本安装器创建的残缺环境。没有此记录的未知目录会被保留并报错。项目迁移后不要复制 Conda 环境，重新执行安装以生成当前路径；已有环境可按上述方式显式复用。
 
@@ -101,3 +101,16 @@ Qwen 默认选择远端服务，调用机不部署感知模型。原有平铺 Qw
 设置优先级为默认配置、环境变量、`config/local.json`、显式配置文件。主 agent 的环境变量为 `DSH_MODEL`、`DSH_BASE_URL`、`DSH_API_KEY_ENV`、`DSH_MAX_TOKENS`；`DEEPSEEK_MODEL` 和 `DEEPSEEK_BASE_URL` 仅控制 PE。密钥内容不写入运行配置或日志。
 
 DSH 自动压缩长对话，`dsh.compaction` 可设置 `threshold_ratio`、`retain_ratio`、`headroom_tokens`、`max_tokens`。默认阈值为上下文容量的 80%，保留最近部分，压缩输出最多 8192 token。升级不兼容旧 DSH 运行目录或旧对话，需要使用新的运行目录和会话。
+
+## 可选音乐分析模型
+
+默认安装不包含 MuScriptor 或 MOSS。填写相应 checkpoint、device 与可选已有 python 后，显式安装：
+
+```bash
+./scripts/setup_env.sh --models muscriptor moss_music --config /path/to/local.json
+./run --config /path/to/music-config.json models start
+```
+
+两个模型均只分析已选择的最多 30 秒片段，不使用 PE，不生成音频。MuScriptor 固定官方 commit 与 Python 3.10.21 环境锁，接受本地 muscriptor-large/model.safetensors；当前已用权重的下载 revision 未知，来源保持 null。MOSS 使用官方 OpenMOSS SGLang moss-audio 分支、Python 3.12.15 环境和 BF16，不使用量化、CPU offload 或通用 AutoModel 替代加载。完整来源、下载镜像/tmux 示例和唯一依赖检查例外见 [MOSS](moss-music.md)。环境复用只检查，不修改既有环境。
+
+每个模型有独立安装事实、服务地址和运行日志。共享依赖只读，项目插件编译目录、installation.json、服务状态及输出始终归各工作树所有。不能把已删除的临时工作树作为依赖来源，也不能链接整个 .runtime。安装和 doctor 的通过仅说明资源与配置满足运行条件，模型输出仍需按[音乐分析说明](music-analysis.md)解释；本地容量与验收记录放在 `.runtime`。

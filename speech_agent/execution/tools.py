@@ -326,6 +326,39 @@ class ToolExecutor:
         self.context.record_observation(record)
         return copy.deepcopy(record)
 
+    @cached_property
+    def music(self):
+        from speech_agent.perception.music_lens import MusicLens
+        return MusicLens(self)
+
+    def _omni_music_transcribe(self, **arguments):
+        return self.music.transcribe(**arguments)
+
+    def _omni_music_analyze(self, **arguments):
+        return self.music.analyze(**arguments)
+
+    def _dsp_midi_summary(self, midi_id):
+        from speech_agent.audio.midi import midi_summary
+        return midi_summary(self.project.midi(midi_id))
+
+    def _dsp_midi_query(self, midi_id, **arguments):
+        from speech_agent.audio.midi import midi_query
+        return midi_query(self.project.midi(midi_id), **arguments)
+
+    def _dsp_midi_compare(self, candidate_midi_id, reference_midi_id, **arguments):
+        from speech_agent.audio.midi import midi_compare
+        record = midi_compare(self.project.midi(candidate_midi_id), self.project.midi(reference_midi_id), **arguments)
+        record.update(observation_id=new_id('observation'), kind='midi_comparison',
+                      candidate_midi_id=candidate_midi_id, reference_midi_id=reference_midi_id)
+        self.context.record_observation(record)
+        return record
+
+    def _dsp_transients(self, **arguments):
+        return self.music.features('transients', **arguments)
+
+    def _dsp_envelope(self, **arguments):
+        return self.music.features('envelope', **arguments)
+
     def _mixing_render(self):
         for previous in reversed(self.context.state['renders']):
             if previous['playlist']==self.project.state['playlist']:

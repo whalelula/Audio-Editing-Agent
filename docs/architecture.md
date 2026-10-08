@@ -4,7 +4,7 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `speech_agent/audio/` | AudioSample、AudioClip、Playlist、音频工程、保存与 DSP |
+| `speech_agent/audio/` | AudioSample、AudioClip、Playlist、源范围绑定的 MIDI、保存与 DSP |
 | `speech_agent/execution/` | 每轮上下文、预算、工具执行、完成/回滚、会话协调 |
 | `speech_agent/dsh/` | 官方 DSH 对话、原生会话保存、配置与上下文 |
 | `speech_agent/models/` | 模型注册、客户端、服务生命周期、各模型运行与验证 |
@@ -18,7 +18,7 @@
 | `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
 | `skills/sound_editing_superpowers/` | 三模态共享方法、模态专长及模型选择规则 |
 
-音频工程只管理音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
+音频工程管理不可变音频、派生 MIDI 与播放状态。MIDI 绑定一个 sample/render 及源帧范围，不能改变或绑定到新音频。`TurnContext` 把预算、观察、证据引用与状态保存在 `turns/<id>/`；`OperationLog` 保存模型和 DSP 生成关系。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
 
 `SessionCoordinator` 协调音频工程与官方 DSH 会话；`SessionStore` 只处理目录、元数据和锁。会话切换保留同一个 DSH 进程与 HTTP 后端，调用通过会话 ID 和代次校验，过期调用不能写入新工程。独立 fork 与会话拥有的子 Agent 采用不同删除规则。
 
@@ -46,7 +46,7 @@ print(result['path'])
 
 该目录必须为新目录或空目录。原素材保留，播放属性在导出时生效。也可直接构造 `AudioSample`、`AudioClip`、`Playlist`，通过 `render_clip` / `render_clips` 得到数组；不需要工程或 Agent。
 
-`source_offset` 与可选的 `source_end` 都是原素材内的秒数，先截取该范围，再变速、变调。`source_end=None` 表示素材末尾，也可用于取消已有尾部裁切。时长为 `(有效终点 - source_offset) / playback_rate`；`position` 单独表示 Playlist 上的开始位置。旧版 v5 记录缺少 `source_end` 时按 `None` 读取。
+`source_offset` 与可选的 `source_end` 都是原素材内的秒数，先截取该范围，再变速、变调。`source_end=None` 表示素材末尾，也可用于取消已有尾部裁切。时长为 `(有效终点 - source_offset) / playback_rate`；`position` 单独表示 Playlist 上的开始位置。当前工程格式为 v6，只接受 v6；旧格式拒绝打开且不迁移。
 
 ```python
 project.update_clip(clip.clip_id, source_offset=2, source_end=6, gain=0.5)

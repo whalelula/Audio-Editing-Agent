@@ -32,7 +32,7 @@ def engine_checks(config):
             check_packages(python,V1/spec.packages)
             check_conda(Path(python).parent.parent,V1/spec.conda)
             check_checkout(repo,sources_lock()['sources'][spec.source])
-            env={**os.environ,'PYTHONPATH':os.pathsep.join([str(Path(repo)/'src'),repo]),'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
+            env={**os.environ,'PYTHONPATH':os.pathsep.join(str(Path(repo)/path) for path in spec.source_paths),'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
             # Test imports and selection without allocating model weights.
             code='import importlib,json,torch; m=importlib.import_module('+repr(spec.module)+'); print(json.dumps({"module":m.__file__,"gpus":torch.cuda.device_count()}))'
             code='; '.join((*spec.imports, code))

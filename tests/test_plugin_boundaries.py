@@ -18,7 +18,7 @@ def test_audio_and_workflow_plugins_have_disjoint_tool_ownership():
     assert groups['generation']=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool'}
     assert groups['playing']=={'playing_inspect','playing_add','playing_update','playing_remove','playing_replace','mixing_render'}
     assert groups['workflow']=={'workflow_finish','workflow_stop'}
-    assert groups['dsp']=={'dsp_apply'}
+    assert groups['dsp']=={'dsp_apply', 'dsp_midi_summary', 'dsp_midi_query', 'dsp_midi_compare', 'dsp_transients', 'dsp_envelope'}
     assert len(CATALOG)==len(TOOLS)
 
 

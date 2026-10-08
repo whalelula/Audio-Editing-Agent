@@ -63,6 +63,23 @@ def check_packages(python,requirements):
                 missing.append(f'{name}: expected Git commit {revision}')
     if missing:raise RuntimeError('Environment differs from required packages: '+'; '.join(missing))
 
+
+MOSS_CUDNN_EXCEPTION = ('torch 2.9.1 has requirement nvidia-cudnn-cu12==9.10.2.21; '
+    'platform_system == "Linux" and platform_machine == "x86_64", '
+    'but you have nvidia-cudnn-cu12 9.16.0.29.')
+
+
+def check_pip_consistency(python, *, allow_moss_cudnn=False):
+    """Audit only the experimentally verified official cuDNN override."""
+    result = subprocess.run([str(python),'-m','pip','check'],capture_output=True,text=True)
+    rows = result.stdout.strip().splitlines()
+    if result.returncode == 0:
+        return []
+    if (allow_moss_cudnn and result.returncode == 1
+            and rows == [MOSS_CUDNN_EXCEPTION] and not result.stderr.strip()):
+        return rows
+    raise RuntimeError('Dependency consistency check failed: '+result.stdout.strip()+' '+result.stderr.strip())
+
 def check_ace_snapshot(root, spec, files):
     """Read Hugging Face download provenance without rehashing multi-GB weights."""
     root=Path(root)

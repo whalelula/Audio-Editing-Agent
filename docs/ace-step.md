@@ -46,4 +46,4 @@ track_name/track_classes 使用官方名称：woodwinds、brass、fx、synth、s
 ./run models stop --engine ace_step
 ```
 
-本次不提供训练、LoRA 管理、精确 TTS、声线克隆或批量候选搜索。长输出可能超过完整评审容量，此时状态为 uncertain，而不是通过或推理失败。
+本次不提供训练、LoRA 管理、精确 TTS、声线克隆或批量候选搜索。长输出需要明确观察范围；范围不足时由 DSH 披露尚未验证的要求，不把局部观察解释为全曲正确。
