@@ -61,3 +61,29 @@ Final executable focused verification, after all implementation fixes:
 Output: `/tmp/task4-final-focus.log`. Two warnings are the established FastAPI/Starlette dependency deprecations. New music integration module alone contains **18 passing behavioral tests**. Final `git diff --check` and staged diff check passed. Independent A/B labels are also persisted before returning each record, so they remain available after reopen or a subsequent B failure. Source offsets/model time origin survive concise task facts and completion references.
 
 **Status: implementation complete with verification concerns.** Native build/typecheck/exact wire delivery and final full-suite verification remain dependent on controller restoration of the externally deleted runtime. Controller explicitly requested holding those runs until restored paths are provided; no runtime/environment changes were made by this agent, and no full-suite/build success is claimed. Controller can resume this agent for native/full validation and any resulting scoped fixes. Earlier whole-suite failures are reported above and preserved in `/tmp/task4-suite.log`; the final focused selection has no failures.
+
+## Runtime restoration and final verification follow-up
+
+Controller restored the runtime independently; no environment/resource changes were performed by this agent. Own-worktree native plugin output was built against the restored stable dependencies.
+
+```text
+/mnt/workspace/jingchong/miniconda3/envs/speech-editing-agent-tools/bin/node dsh_plugins/build.mjs .runtime/packages/dsh-0.2.0-rc.2
+exit 0
+
+/mnt/workspace/jingchong/miniconda3/envs/speech-editing-agent-tools/bin/node dsh_plugins/typecheck.mjs .runtime/packages/dsh-0.2.0-rc.2
+exit 0
+
+/mnt/workspace/jingchong/miniconda3/envs/speech-editing-agent/bin/python -m pytest -q
+1 failed, 1020 passed, 1 skipped, 2 warnings in 351.82s
+```
+
+Full output: `/tmp/task4-restored-full.log`. The only failure was `tests/test_omni_startup.py::test_chat_each_turn_starts_without_analysis`: the migrated fake conversation explicitly called `omni_listen` once in turn1, but still required **all historical listening calls to be absent** on entering turn2. Reproducing that exact test failed identically. This was a stale fixture assertion after review-to-observation migration, not a production startup failure. The assertion now checks that calls at each turn boundary equal previous explicitly completed turns; any extra automatic analysis still fails. It also checks exactly one additional listening call per explicitly executed turn. **Only the test changed; no production source changed after the whole-suite run.**
+
+```text
+/mnt/workspace/jingchong/miniconda3/envs/speech-editing-agent/bin/python -m pytest tests/test_omni_startup.py tests/test_chat.py tests/test_turn_service.py -q
+23 passed, 2 warnings in 3.52s
+```
+
+Follow-up output: `/tmp/task4-restored-fixture.log`. Native tool-description delivery, including the explicit muscriptor/moss_music-only selection, exact forwarded Python schemas and removal of old judge tools, passed in the complete run; there were no other failures. Build/typecheck concerns are resolved. The one restored full-suite run is reported accurately above, with its sole failing fixture repaired and retested; it is **not** described as an all-green full-suite command. No repeat of the entire suite was made, following controller's once-only whole-suite instruction and because production remained unchanged. `git diff --check` passed.
+
+Task4 implementation and required verification are now handled. Independent review and later full guidance/docs remain controller/Task5 scope. Follow-up commit records this fixture correction and verification evidence; implementation remains `dbf358c`, prior report `6610205`.

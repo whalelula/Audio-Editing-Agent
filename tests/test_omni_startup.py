@@ -85,7 +85,7 @@ def test_chat_each_turn_starts_without_analysis(tmp_path, monkeypatch):
     class Conversation(IdleConversation):
 
         def __init__(self, **kw):
-            pass
+            self.completed_turns = 0
 
         def start(self):
             pass
@@ -95,11 +95,16 @@ def test_chat_each_turn_starts_without_analysis(tmp_path, monkeypatch):
 
         def run(self, task, on_event=None):
             assert 'initial_audio_profile' not in task
-            assert not any((c[0] == 'listen' for c in observer.calls))
+            # Earlier turns deliberately listened once. Entering this turn must
+            # not add automatic analysis before the model chooses its tools.
+            assert len(observer.calls) == self.completed_turns
+            assert all(c[0] == 'listen' for c in observer.calls)
             s = active.proxy.current
             r = s.call('mixing_render', {})
             s.call('omni_listen', {'question': 'Describe audible speech, music and any artifacts', 'render_id': r['render_id']})
             s.call('workflow_finish', {'render_id': r['render_id']})
+            self.completed_turns += 1
+            assert len(observer.calls) == self.completed_turns
             return {'returncode': 0, 'final_response': 'done'}
     with active_session(store, sid, {}, conversation_factory=Conversation, service_factory=lambda p, c, *, context: ToolExecutor(p, c, engines=Engines(), perception=observer, context=context)) as active:
         assert active.execute('Keep unchanged')['committed']
