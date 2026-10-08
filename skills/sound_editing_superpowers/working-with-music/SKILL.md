@@ -7,19 +7,19 @@ description: Use when instrumental music, songs, sung lyrics, instruments, music
 
 Establish the requested musical difference and protected material: melody/notes, rhythm, harmony, instruments, lyrics, vocal identity, structure, duration and unrelated sources. “Jazz style” can permit changes that “same melody on guitar” forbids. Do not add strict note preservation to a free style change or weaken an explicit preservation requirement.
 
-Use focused neutral omni-lens questions to establish audible facts. Do not put known note counts, expected changes or a desired conclusion into listening questions. With `omni_compare`, A and B receive the same question independently; DSH compares the returned facts. MOSS uses native ordered A/B inputs and can provide additional musical evidence, not a correctness verdict. For songs, request the actual sung lyrics and distinguish lead/backing vocals from spoken speech. A spoken transcript may omit singing; instrumental/voice labels do not prove lyrics. Exact notes, downbeats, BPM or key require suitable evidence; model descriptions and generation parameters are not measurements.
+Apply the neutral observation and comparison method from analyzing-audio and reviewing-audio. For songs, establish the actual sung lyrics and distinguish lead/backing vocals from spoken speech. Use evidence suited to the requested musical property: transcription for words or notes, timing estimates for rhythm, and listening for relevant audible qualities. Interpret each result within the method's limitations.
 
 ## Estimated notes and musical evidence
 
 When enabled, use `omni_music_transcribe` for MuScriptor estimated notes/instrument groups and `omni_music_analyze` for MOSS musical observations. Each A or B input independently must be at most 30 seconds. Select source ranges explicitly; these tools reject longer inputs instead of silently truncating. `completion_status`, covered bounds and provenance must accompany the findings. Partial transcription produces no complete registered MIDI; empty notes can reflect a model miss.
 
-A complete transcription registers immutable MIDI bound to exactly one sample/render and source-frame interval. `dsp_midi_summary` gives bounded statistics; `dsp_midi_query` queries interval-overlapping estimated notes with pages of at most 500; `dsp_midi_compare` compares two registered transcriptions. MIDI cannot be imported, edited, resynthesized or rebound to changed audio. Analyze the new output separately even if only pitch or speed changed. Reuse a cache only for the same inputs, range, model configuration and parameters; cache hits are not additional independent evidence.
+A complete transcription registers immutable MIDI bound to its source and selected interval. Use `dsp_midi_summary` for an overview, `dsp_midi_query` for relevant notes and `dsp_midi_compare` for two transcriptions. These assets support analysis; MIDI import, editing and resynthesis are unavailable. Analyze changed audio separately; cached results remain evidence about the original input.
 
-Note count, instrument labels, pitch and timing are estimates. `end_estimated` marks synthetic or clipped ends, and missing/extra notes may occur. MIDI comparisons use exact pitch and explicit onset/offset tolerances relative to each selected interval's start, without inferred alignment, transposition or time stretch. Report those tolerances and matched/unmatched estimates; a mismatch is evidence to investigate, not a universal correctness score. For musical attack/decay, `dsp_transients` and `dsp_envelope` describe candidates and waveform measurements, not physical attack time or RT60.
+Interpret estimated notes and their differences alongside relevant audio evidence. For MIDI comparisons, check the selected ranges, time alignment, tolerances and uncertainty flags in the tool description and result. Explain whether a difference supports the musical conclusion or remains ambiguous because of transcription error. Use `dsp_transients` and `dsp_envelope` when timing or waveform shape can help resolve the question.
 
 Returned MIDI, beat and DSP times already use source seconds. Add no offset to them. MOSS prose timestamps remain local to each input excerpt; translate them with that input's `source_offset_seconds` exactly once if reporting source time. Map source positions through clip offset, playback rate and Playlist position only when arranging playback. A local excerpt does not establish full-song structure or preservation outside its coverage.
 
-Keep Qwen/MOSS disagreements visible, including instrumental/vocal identity and A/B attribution. Neither confidence, a fluent answer nor repeated agreement proves accuracy. Compare relevant independent evidence and report what remains unknown.
+Apply the shared evidence rules to disagreements between musical observations, transcriptions and measurements; report unresolved differences that affect the requested conclusion.
 
 ## Generation and editing
 
@@ -35,9 +35,9 @@ Use selecting-audio-models to choose the supported route. Provide complete expli
 | ACE complete | Fills requested musical parts; it does not extend time. |
 | Musical extraction | ACE returns the selected part only; use SAM when retaining or inspecting a residual is required. |
 
-“At 1.1 times speed” or “up two semitones” are exact Playing/DSP controls. “Make it faster jazz” is a musical intent, not automatically a fixed speed factor. For beat-synchronized additions, establish supported beat positions before arranging clips; do not substitute evenly spaced guesses for observed downbeats. A short generated layer can be reused at verified positions.
+Use Playing/DSP for explicit numeric speed or pitch changes. Interpret subjective musical requests in context without inventing numeric targets. For beat-synchronized additions, establish supported beat positions before arranging clips.
 
-When available, `omni_beats` returns BeatThis beat/downbeat estimates on the source timeline. Check the relevant rhythm with a focused local listen, especially short clips, pickups or ambiguous meter. Repeated broad listening questions are not a more precise clock. Map verified source positions through each clip's offset, position and playback rate before placing hits. Generate one isolated hit when that meets the request, trim only with supported bounds, then place it at the verified positions and review the resulting balance.
+When available, `omni_beats` returns BeatThis beat/downbeat estimates on the source timeline. Check ambiguous timing with relevant audio evidence. Map supported source positions through each clip's offset, position and playback rate before arranging synchronized layers, then review the resulting rhythm and balance.
 
 ## Verify music, not just tool settings
 

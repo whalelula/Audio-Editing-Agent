@@ -7,7 +7,7 @@ description: Use when generation, editing, source separation or deterministic pr
 
 Inputs are the current plan, source/reference IDs, evidence and preservation criteria. Return candidate IDs, their source and operation, output meanings, relevant metadata, and verification still needed. Asset creation does not change playback or finish a larger editing request.
 
-Before the first asset-producing call, record its purpose and checks with `todo_write` if the plan is not recorded yet. This includes an exploratory SAM separation to identify a faint source: it is a planned diagnostic operation even though the original file and Playlist remain unchanged. Do not postpone planning until adopting its output.
+Before the first asset-producing call, record its purpose and checks with `todo_write` if the plan is not recorded yet. Diagnostic operations that create assets also need a provisional plan, even when playback remains unchanged.
 
 ## Prepare the selected operation
 

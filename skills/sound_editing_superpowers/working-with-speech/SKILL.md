@@ -10,7 +10,7 @@ Apply this method with analyzing-audio, preparing-audio-assets and reviewing-aud
 ## Establish and prepare
 
 - For content edits, transcribe the source, identify original/replacement words and disambiguate repeated occurrences. Insertions/deletions need before/after text anchors. Preserve all other words unless requested otherwise.
-- For voice, accent, emotion, emphasis or repair, listen for the actual property and distinguish the desired change from protected text and speaker qualities. “Emphasize cold” requires an audible emphasis change, not merely the same transcription.
+- For voice, accent, emotion, emphasis or repair, listen for the actual property and distinguish the desired change from protected text and speaker qualities. Verify delivery changes through relevant listening evidence as well as checking protected wording.
 - For TTS, give complete target text and delivery. A voice reference supplies voice evidence, not the words to generate. Preserve names, numbers and intended pronunciation; use supported controls rather than invented context parameters.
 - For multiple speakers, identify which occurrences belong to which voice and what is protected. A whole mixed-speech regeneration does not guarantee every speaker survives. Isolate or use reliably bounded material when needed; stop if an essential speaker/occurrence cannot be established.
 - Mixed backgrounds may justify separation and retaining a residual. Clean speech can be edited directly. Regenerating the whole asset is not a sample-preserving word splice, even when the request names one word.
@@ -23,4 +23,4 @@ Transcribe edited/generated speech and compare the intended complete wording, in
 
 When speech is recombined with other sources, inspect the final render for balance, duplicate speech and clipping. If new timing changes overlap, candidate review alone is insufficient. ASR does not provide precise word boundaries; do not crop or delete by guessed times.
 
-For a later turn, keep accepted source assets and playback settings unless the request changes them. A speed adjustment after denoising normally updates the existing Clip rather than generating speech again. Use correcting-sound-edits for a demonstrated defect; unchanged wording cannot certify successful denoising or emphasis.
+For a later turn, keep accepted source assets and playback settings unless the request changes them. Route playback-only adjustments through arranging-audio-clips. Use correcting-sound-edits for a demonstrated defect and verify each requested property with appropriate evidence.

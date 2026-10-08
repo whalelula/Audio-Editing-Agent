@@ -25,6 +25,6 @@ Playback-only gain/rate/pitch/bounds/position normally goes directly to `arrangi
 
 Start with one candidate. Generate alternatives when evidence identifies a defect, a useful comparison or distinct plausible approaches worth testing. Complexity, remaining budget and expected benefit determine whether to delegate independent questions. Reserve capacity for verification and explicit completion; using the entire budget on generation can leave an unverifiable result.
 
-Example: “Hard: replace only ‘cold’ with ‘hot’, preserve other words and the voice. Soft: natural delivery. Establish original text → edit the speech asset → verify words and preservation → adopt and export.” These are this task's dependencies, not a universal pipeline.
+Order steps by the task's actual dependencies: establish required facts before dependent edits, verify candidates before adoption, and check the assembled result when arrangement affects the criteria.
 
 When criteria cannot be met with the available tools, record the concrete limitation. Use `correcting-sound-edits` to assess alternatives and `finishing-sound-editing` to report the outcome; do not weaken failed hard criteria to close the plan.
