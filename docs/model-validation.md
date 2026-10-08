@@ -48,4 +48,4 @@ Node 路径取所选 `installation.json` 的 `tools.node_path`。TypeScript 检�
 
 `test_audio_api.py` 验证不启动 DSH 的音频、工具与模型客户端使用。`test_model_bootstrap.py`、`test_model_services.py` 检查轻量进程生命周期；`test_model_validation.py` 检查注册驱动选择、输出保护、失败保留报告和外部服务保留。真实权重推理由上述 CLI 单独完成。
 
-历史验收文件保留原日期、版本与限制，不作为新代码的通过证据。本次重构后的实际结果另见 [结构重构验收](structure-validation.md)。
+每次验证使用新的 `.runtime/validation/` 子目录保存日志、音频和报告，不覆盖已有记录，也不将这些产物或单次验收报告提交到 `docs/`。报告应注明实际代码版本、执行命令和结果；历史通过记录不能代替当前版本的验证。

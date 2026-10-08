@@ -69,8 +69,6 @@ V1 默认开启自动时间定位，逐个生成 8 个候选，按 `5 × CLAP + 
 
 示例设备须按当前 GPU 空闲情况调整。无需预先启动服务；命令顺序建立私有实例，执行真实推理和生命周期检查，退出仅停止本次自有实例。AuK 使用真实 Qwen 转录，AuK/Stable/ACE 使用真实 DeepSeek PE。输出和日志保留，旧诊断目录不会覆盖。详见 [验证说明](model-validation.md)。
 
-从空运行目录安装、复用已有环境和权重，以及重复执行安装脚本的实测结果，见 [空运行目录部署验收](runtime-deployment-validation.md)。
-
 ## 旧设置清理
 
 独立 dsh 命令、`--credentials-dir`、`environment.yml` 已删除。密钥统一使用环境变量或 `api_key_file`，环境变量优先，支持自定义 `api_key_env`。

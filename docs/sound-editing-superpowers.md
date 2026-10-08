@@ -52,4 +52,4 @@
 
 `tests/test_sound_skills.py` 使用真实 dsh，模拟外部 LLM，检查技能发现、按需加载、子 agent 权限和压缩后的重新加载。它不证明模型的自主编辑判断或音频质量。
 
-之前 speech 阶段的五类真实验收记录见[历史验收](sound-editing-superpowers-validation.md)。[三模态验收记录](all-modality-validation.md)使用正式 CLI/chat，覆盖三类模型的生成与编辑、七种模态标签的输入、双输入和连续多轮；每次保留原生会话、计划、工具记录、候选、导出和完成报告。核心任务的实际成功、挑战任务的能力限制和仅规则检查的通过分别记录，不能互相替代。
+模型推理与服务生命周期的检查方法见 [模型与会话验证](model-validation.md)。完整编辑任务还需要使用正式 CLI/chat 核对用户目标和保留要求，保留会话、计划、工具记录、候选、导出和完成报告。数值规则检查、模型评审结论和实际听感应分别判断；Qwen 的评审限制见 [omni-lens 使用说明](omni-lens.md)。

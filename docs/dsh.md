@@ -144,4 +144,4 @@ conda run --no-capture-output --prefix "$speech_env_prefix" python -m pytest -q 
 
 测试读取所选安装记录，自定义 runtime 与默认目录采用相同验证。缺安装会报错，不静默跳过。
 
-共享会话和模型加载的验证范围及本机证据见 [共享运行验证](shared-harness-validation.md)。历史云端调用与模型推理结果见 [DSH RC2 验证记录](dsh-rc2-validation.md)。
+完整自动检查和四模型真实推理的运行方法、输出及检查范围见 [模型与会话验证](model-validation.md)。
