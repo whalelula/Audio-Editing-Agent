@@ -21,7 +21,7 @@ def test_playlist_is_the_only_saved_playback_state(tmp_path):
     clip = project.clips()[0]
     project.add_clip(clip.source.sample_id, position=.2, gain=2)
     saved = json.loads((project.root / 'project.json').read_text())
-    assert saved['version'] == 5
+    assert saved['version'] == 6
     assert not {'clips', 'sample_rate', 'channels', 'mixer'} & saved.keys()
     assert len(saved['playlist']['clips']) == 2
     assert all('mixer_channel' not in c for c in saved['playlist']['clips'].values())
@@ -50,7 +50,7 @@ def test_format_is_chosen_by_first_placed_asset_not_import(tmp_path):
     assert result['playlist'] == project.playlist.snapshot()
 
 
-@pytest.mark.parametrize('version', [1, 2, 3, 4])
+@pytest.mark.parametrize('version', [1, 2, 3, 4, 5])
 def test_old_project_is_rejected_without_rewriting_files(tmp_path, version):
     root = tmp_path / 'legacy'
     root.mkdir()
