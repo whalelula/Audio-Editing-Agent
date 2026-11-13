@@ -37,6 +37,7 @@ class Listener:
 def music(tmp_path):
     path=tmp_path/'audio.wav'; sf.write(path,np.zeros(40*8000),8000,subtype='FLOAT')
     project=Project.create(tmp_path/'project',path)
+    project.add_clip(project.original_sample_id)
     config={'model_services':{'enabled':['muscriptor','moss_music']},'limits':{'max_engine_calls':4}}
     return ToolExecutor(project,config,engines=MusicEngines(),perception=Listener(),context=TurnContext.create(project.root,'Inspect music'))
 

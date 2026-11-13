@@ -32,7 +32,6 @@ def task_facts(project, context, *, previous_turn=None):
     return json.dumps({
         'instruction': context.instruction,
         'turn_id': run.get('turn_id'),
-        'baseline_sample_id': run.get('baseline_sample_id') if run.get('turn_id') else project.original_sample_id,
         'original_sample_id': project.original_sample_id,
         'reference_sample_id': project.state.get('reference_sample_id'),
         'playlist': project.state['playlist'],

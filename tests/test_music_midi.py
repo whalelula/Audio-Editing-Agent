@@ -23,7 +23,9 @@ def note(pitch=60, start=1.125, end=1.625, *, instrument='piano', program=0, dru
 def project(tmp_path):
     audio = tmp_path / 'source.wav'
     sf.write(audio, np.zeros((48000, 2)), 16000, subtype='FLOAT')
-    return Project.create(tmp_path / 'project', audio)
+    project = Project.create(tmp_path / 'project', audio)
+    project.add_clip(project.original_sample_id)
+    return project
 
 
 def observed(project, start=1, end=2):

@@ -16,7 +16,9 @@ from speech_agent.audio.dsp import render_clip
 def project(tmp_path):
     source = tmp_path / 'input.wav'
     sf.write(source, np.arange(80, dtype=np.float32)[:, None] / 80, 80, subtype='FLOAT')
-    return Project.create(tmp_path / 'project', source)
+    project = Project.create(tmp_path / 'project', source)
+    project.add_clip(project.original_sample_id)
+    return project
 
 
 def test_source_end_roundtrip_drives_render_and_timeline_length(project):
@@ -143,6 +145,7 @@ def test_mixed_rate_subframe_clip_is_rejected_atomically(tmp_path, operation):
     initial = tmp_path / 'initial.wav'
     sf.write(initial, np.ones((16000, 1), np.float32), 16000, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', initial)
+    project.add_clip(project.original_sample_id)
     high_rate = tmp_path / 'high.wav'
     sf.write(high_rate, np.ones((48000, 1), np.float32), 48000, subtype='FLOAT')
     high = project.import_asset(high_rate)

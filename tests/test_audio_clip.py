@@ -98,6 +98,7 @@ def test_project_persists_scalar_clip_record_and_reloads_validated_clip(tmp_path
     path = tmp_path / 'input.wav'
     sf.write(path, sample.data, sample.sample_rate, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', path)
+    project.add_clip(project.original_sample_id)
     clip = project.clips()[0]
     project.update_clip(clip.clip_id, gain=2, source_offset=.02, playback_rate=2)
     persisted = json.loads((project.root / 'project.json').read_text())
@@ -121,6 +122,7 @@ def test_invalid_shorter_replacement_keeps_playlist_and_saved_state(tmp_path, sa
     source_path = tmp_path / 'source.wav'
     sf.write(source_path, sample.data, sample.sample_rate, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', source_path)
+    project.add_clip(project.original_sample_id)
     clip = project.clips()[0]
     project.update_clip(clip.clip_id, source_offset=.02)
     short_path = tmp_path / 'short.wav'

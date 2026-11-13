@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
+from speech_agent.audio import Project
 from speech_agent.execution.session_store import SessionStore
 from test_service import Engines, Perception
 
@@ -47,6 +48,8 @@ def test_two_completed_turns_keep_edits_despite_optional_review_and_resume(tmp_p
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
     store = SessionStore(tmp_path / 'sessions')
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    project = Project(store.path(session_id) / 'project')
+    project.add_clip(project.original_sample_id)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
     judge = Perception()
     def service_factory(project, config, *, context):
@@ -144,6 +147,8 @@ def test_cancel_error_still_waits_for_tool_and_rolls_back(tmp_path, monkeypatch)
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
     store = SessionStore(tmp_path / 'sessions')
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    project = Project(store.path(session_id) / 'project')
+    project.add_clip(project.original_sample_id)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
     started, released = threading.Event(), threading.Event()
     worker_threads = []
@@ -237,6 +242,8 @@ def test_finalization_or_worker_close_failure_restores_playback(tmp_path, monkey
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
     store = SessionStore(tmp_path / 'sessions')
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    project = Project(store.path(session_id) / 'project')
+    project.add_clip(project.original_sample_id)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
 
     class BrokenEngines(Engines):
@@ -282,6 +289,8 @@ def test_dead_native_connection_is_recreated_on_next_request(tmp_path, monkeypat
     source = tmp_path / 'input.wav'
     sf.write(source, np.ones(2400) * .1, 24000)
     session_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    project = Project(store.path(session_id) / 'project')
+    project.add_clip(project.original_sample_id)
     monkeypatch.setattr(execution_sessions, 'preflight', lambda config: None)
     created = []
     class Conversation(IdleConversation):
@@ -389,6 +398,7 @@ def test_timed_out_python_tool_can_recover_without_restarting_chat(tmp_path, mon
             monkeypatch.setattr(runtime.proxy, 'detach', lambda timeout=40:
                                 detach(timeout=.01 if timeout == 40 else timeout))
             original = runtime.activate(a)
+            original.project.add_clip(original.project.original_sample_id)
             with pytest.raises(RuntimeError, match='still stopping'):
                 original.execute('First task times out')
             connection = runtime.conversation

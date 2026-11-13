@@ -30,7 +30,7 @@
 - `AudioClip` 是素材的一次播放使用，保存源内范围、开始位置、音量、速度和音高。多个 Clip 可以引用同一素材并使用不同属性。
 - `Playlist` 是工程唯一的播放安排，决定哪些 Clip 进入最终输出；重叠部分相加，间隔保留静音。导入或生成素材本身不会自动将它加入播放。
 
-主音频初始化时会以完整 Clip 加入 Playlist；参考音频和待选素材只导入资产，无主音频的生成任务从空 Playlist 开始。每轮开始保存播放状态，显式完成时接受修改；取消或未完成时恢复原播放状态，保留已经生成的候选及记录。分析任务可以不导出音频；音频编辑任务的导出必须对应当前 Playlist。
+所有新建工程从空 Playlist 开始，不预留输入音频的静音时长。主输入只导入资产并记录为 `original_sample_id`；目标参考记录为 `reference_sample_id`。Agent 通过 `playing_add` 显式加入输出片段，首次加入的素材决定输出采样率和声道数。后续轮次继承已接受的编排；每轮开始保存 `before.json`，不自动生成比较音频。显式完成时接受修改；取消或未完成时依据快照恢复原播放状态，保留已经生成的候选及记录。分析任务可以不导出音频；音频编辑任务的导出必须对应当前 Playlist。
 
 ## 不启动 DSH 的音频操作
 
@@ -38,7 +38,7 @@
 from speech_agent.audio import Project
 
 project = Project.create('runs/python-audio', 'input.wav')
-clip = project.clips()[0]
+clip = project.add_clip(project.original_sample_id)
 project.update_clip(clip.clip_id, gain=0.5)
 result = project.export()
 print(result['path'])

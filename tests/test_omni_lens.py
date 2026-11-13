@@ -35,6 +35,7 @@ def service(tmp_path):
     source = tmp_path / 'input.wav'
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', source)
+    project.add_clip(project.original_sample_id)
     return ToolExecutor(project, {}, engines=Engines(), perception=Observer(), context=TurnContext.create(project.root, 'Make speech clearer'))
 
 

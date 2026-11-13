@@ -14,11 +14,10 @@ from test_service import Engines, Perception
 def make_service(tmp_path):
     source = tmp_path / 'source.wav'
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
-    project = Project.create(tmp_path / 'project', source)
-    baseline = project.import_asset(source)
+    project = Project.create(tmp_path / 'project', source, reference_audio=source)
+    project.add_clip(project.original_sample_id)
     context = TurnContext.create(project.root, 'Make louder', turn_id='turn_2')
-    context.update(baseline_sample_id=baseline.sample_id,
-                                output_dir=str(tmp_path / 'turn_2'))
+    context.update(output_dir=str(tmp_path / 'turn_2'))
     return ToolExecutor(project, {}, engines=Engines(), perception=Perception(), context=context)
 
 
@@ -32,16 +31,17 @@ def test_prior_and_current_auk_assets_can_be_edited(tmp_path):
     assert next_result['sample_id'] != result['sample_id']
 
 
-def test_explicit_listening_and_final_review_use_turn_baseline(tmp_path):
+def test_explicit_listening_uses_original_and_review_uses_target_reference(tmp_path):
     service = make_service(tmp_path)
-    baseline = service.project.sample(service.context.state['baseline_sample_id'])
+    original = service.project.sample(service.project.original_sample_id)
+    reference = service.project.sample(service.project.state['reference_sample_id'])
     observed = []
-    service.perception.listen = lambda path, question: observed.append(path) or {'summary': 'baseline'}
+    service.perception.listen = lambda path, question: observed.append(path) or {'summary': 'input'}
     service.perception.review = lambda candidate, criteria, reference_path=None: observed.append(reference_path) or {'status': 'pass'}
-    service.call('omni_listen', {'sample_id': baseline.sample_id, 'question': 'Describe current playback'})
+    service.call('omni_listen', {'sample_id': original.sample_id, 'question': 'Describe the input audio'})
     render = service.call('mixing_render', {})
-    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
-    assert observed == [baseline.file_path, baseline.file_path]
+    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': reference.sample_id, 'render_id': render['render_id']})
+    assert observed == [original.file_path, reference.file_path]
     report = service.call('workflow_finish', {'render_id': render['render_id']})
     assert Path(report['output_path']).parent == tmp_path / 'turn_2'
     assert not (service.project.root / 'report.json').exists()
@@ -56,7 +56,7 @@ def test_stopped_turn_report_is_separate(tmp_path):
     assert not (service.project.root / 'report.json').exists()
 
 
-def test_followup_to_tts_is_compared_against_current_playback(tmp_path):
+def test_followup_to_tts_uses_explicit_prior_asset_as_reference(tmp_path):
     service = make_service(tmp_path)
     sample_id = service.project.original_sample_id
     service.project.state['original_sample_id'] = None
@@ -66,5 +66,5 @@ def test_followup_to_tts_is_compared_against_current_playback(tmp_path):
         (reference_path, criteria)) or {'status': 'pass'}
     service.project.update_clip(service.project.clips()[0].clip_id, gain=2)
     render = service.call('mixing_render', {})
-    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': service.context.state['baseline_sample_id'], 'render_id': render['render_id']})
-    assert called == [(service.project.sample(service.context.state['baseline_sample_id']).file_path, 'Make louder')]
+    service.call('omni_review', {'criteria': service.context.instruction, 'reference_sample_id': sample_id, 'render_id': render['render_id']})
+    assert called == [(service.project.sample(sample_id).file_path, 'Make louder')]

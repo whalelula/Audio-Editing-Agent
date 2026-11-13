@@ -22,6 +22,7 @@ def service(tmp_path):
     source = tmp_path / 'input.wav'
     sf.write(source, np.full((16000, 2), .25, np.float32), 8000, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', source)
+    project.add_clip(project.original_sample_id)
     ffmpeg = json.loads((Path(__file__).parents[1] / '.runtime/installation.json').read_text())['tools']['ffmpeg_path']
     config = {'model_services': {'enabled': []}, 'dsp': {'ffmpeg_path': ffmpeg}}
     tool = ToolExecutor(project, config, engines=Engines(), perception=Perception(),

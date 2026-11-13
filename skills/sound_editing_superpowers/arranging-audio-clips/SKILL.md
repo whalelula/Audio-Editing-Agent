@@ -5,7 +5,7 @@ description: Use when adopting selected assets, changing playback gain, speed, p
 
 # Arrange playback
 
-Only the main agent changes Playing. Read current clips and candidate metadata before adopting a source. The initial input already has a Clip; later turns retain accepted arrangements. Update intended instances and preserve unrelated clips, references and properties.
+Only the main agent changes Playing. Read current clips and candidate metadata before adopting a source. New sessions start with an empty Playlist; the original input is a library asset and has no Clip. Use `playing_add` explicitly for each source selected for output. The first placed asset sets the output sample rate and channel count; no input duration is reserved as silence. Later turns retain accepted arrangements. Update intended instances and preserve unrelated clips, references and properties.
 
 ## Time and playback properties
 
@@ -23,11 +23,11 @@ Use `playing_update` for an atomic source-and-properties change. DSP-baked effec
 
 Retain its position and any effects not already baked; reset playback_rate/pitch_semitones only if those effects were baked or the request requires a reset. `playing_replace` preserves properties and rejects invalid bounds on any replacement, so use it only when those properties fit every new source.
 
-For separated/edited sources plus residual, replace the original audible Clip with the selected parts; adding parts over the original doubles content. Review retained residuals as well as targets. If different parts need different properties, arrange them explicitly with the available Playing tools.
+For separated/edited sources plus residual, replace the original Clip if it is already playing; adding parts over that Clip doubles content. On an empty Playlist, add only the selected parts needed for output. Review retained residuals as well as targets. If different parts need different properties, arrange them explicitly with the available Playing tools.
 
-Inspect model output meaning before adding layers. Whole edited results replace their source; independent generated stems can be added. ACE local lego includes original audio outside its region and must not be blindly summed with the original. For prepended music, read source_offset_in_output and decide the resulting placement from the request; negative Clip positions are unsupported, so do not silently shift protected content.
+Inspect model output meaning before adding layers. Whole edited results replace an existing source Clip, or are added once when no such Clip exists; independent generated stems can be added. ACE local lego includes original audio outside its region and must not be blindly summed with the original. For prepended music, read source_offset_in_output and decide the resulting placement from the request; negative Clip positions are unsupported, so do not silently shift protected content.
 
-In multi-input tasks, library/reference assets stay silent until explicitly placed. Transfer only the requested donor sources; inspect the final mixture against destination and donor requirements. In later turns, preserve accepted assets and unrelated Clip settings; the baseline is comparison audio, not a reason to flatten the arrangement.
+In multi-input tasks, library/reference assets stay silent until explicitly placed. Transfer only the requested donor sources; inspect the final mixture against destination and donor requirements. In later turns, preserve accepted assets and unrelated Clip settings; compare the current arrangement and its sources without flattening it.
 
 There is one Playlist: overlaps sum, gaps are silent, and positions cannot be negative. There are no tracks, automatic ripple, automatic splitting, envelopes or fades. Keep reliable source bounds; do not infer phrase cuts from ASR alone. Assets remain in their native format; playback converts them to the Playlist format.
 

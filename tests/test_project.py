@@ -19,7 +19,21 @@ def audio(tmp_path):
 
 @pytest.fixture
 def project(tmp_path, audio):
-    return Project.create(tmp_path / 'project', audio)
+    project = Project.create(tmp_path / 'project', audio)
+    project.add_clip(project.original_sample_id)
+    return project
+
+
+def test_new_project_keeps_input_in_library_without_initial_playback(tmp_path, audio):
+    project = Project.create(tmp_path / 'project', audio)
+    sample = project.sample(project.original_sample_id)
+    assert sample.duration == .1
+    assert set(project.state['assets']) == {sample.sample_id}
+    assert project.playlist.snapshot() == dict(
+        clips={}, sample_rate=None, channels=None, empty_duration=0.0)
+    assert Project(project.root).playlist.snapshot() == project.playlist.snapshot()
+    with pytest.raises(ValueError, match='empty'):
+        project.export()
 
 
 def test_import_is_independent_and_original_immutable(project, audio):
@@ -92,7 +106,8 @@ def test_replace_removes_only_audible_original(project, tmp_path):
     np.testing.assert_allclose(project.render(), .125, atol=1e-7)
 
 
-def test_empty_playlist_renders_initial_length_silence(project):
+def test_empty_playlist_renders_explicitly_reserved_silence(project):
+    project.playlist.remember_empty_duration(.1)
     project.remove_clip(project.clips()[0].clip_id)
     output = project.render()
     assert output.shape == (2400, 2)
@@ -124,7 +139,8 @@ def tone_sample(tmp_path, seconds=2):
     x=.2*np.sin(2*np.pi*440*np.arange(round(seconds*sr))/sr)
     path=tmp_path/'tone.wav'
     sf.write(path,x,sr,subtype='FLOAT')
-    return Project.create(tmp_path/'tone-project',path).clips()[0]
+    project = Project.create(tmp_path/'tone-project',path)
+    return project.add_clip(project.original_sample_id)
 
 
 @pytest.mark.parametrize('rate,pitch,hz,frames',[(2,0,440,24000),(1,12,880,48000),(.5,0,440,96000),(1,-12,220,48000)])

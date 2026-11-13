@@ -45,6 +45,7 @@ def test_turn_context_roundtrip_and_fresh_turn_after_rollback(tmp_path):
     source = tmp_path / 'source.wav'
     sf.write(source, np.full((8, 1), .25), 8, subtype='FLOAT')
     project = Project.create(tmp_path / 'audio', source)
+    project.add_clip(project.original_sample_id)
     initial = project.playlist.snapshot()
     turn = TurnTransaction(project, 'louder').begin()
     turn.context.consume_tool_call(5)
@@ -89,6 +90,7 @@ root = Path(sys.argv[1])
 source = root/'input.wav'
 sf.write(source, np.full((80, 1), .2), 8000, subtype='FLOAT')
 project = Project.create(root/'project', source)
+project.add_clip(project.original_sample_id)
 config = {'model_services': {'enabled': []}}
 context = TurnContext.create(project.root, 'Reduce gain')
 executor = ToolExecutor(project, config, context=context)

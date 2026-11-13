@@ -5,8 +5,6 @@ import copy
 import json
 import time
 
-import soundfile as sf
-
 from speech_agent.audio import Project
 from speech_agent.audio.storage import new_id, write_json
 from speech_agent.execution import TurnContext
@@ -35,17 +33,9 @@ class TurnTransaction:
         write_json(self.directory / 'before.json', self.before)
         self.context = TurnContext.create(project.root, self.instruction, turn_id=self.id)
         self.context.update(status='running', started_at=time.time())
-        # Publish recovery identity before expensive DSP or I/O.
+        # Publish recovery identity before the turn can change playback.
         TurnContext.update_index(project.root, active_turn=self.id)
         self.context.save('turn_started', {'turn_id': self.id})
-        playlist = project.playlist
-        if playlist.clips or playlist.snapshot()['empty_duration'] > 0:
-            baseline = self.directory / 'baseline.wav'
-            audio = project.render()
-            playlist.remember_empty_duration(len(audio) / playlist.sample_rate)
-            sf.write(baseline, audio, playlist.sample_rate, subtype='FLOAT')
-            asset = project.import_asset(baseline)
-            self.context.update(baseline_sample_id=asset.sample_id)
         self.playlist_at_start = copy.deepcopy(project.state['playlist'])
         return self
 

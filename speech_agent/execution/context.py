@@ -23,7 +23,7 @@ class TurnContext:
         directory = Path(project_root).resolve() / 'turns' / turn_id
         context = cls(directory, dict(turn_id=turn_id, instruction=instruction,
             created_at=time.time(),
-            output_dir=str(directory), baseline_sample_id=None, engine_attempts={},
+            output_dir=str(directory), engine_attempts={},
             reviews=[], renders=[], observations=[], transcripts={}, status='pending', tool_calls=0))
         context.save()
         return context

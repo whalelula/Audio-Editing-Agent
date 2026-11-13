@@ -54,8 +54,6 @@ class Project:
         if audio_path is not None:
             sample = result.import_asset(audio_path)
             result.state['original_sample_id'] = sample.sample_id
-            result.add_clip(sample.sample_id)
-            result.playlist.remember_empty_duration(sample.duration)
         if reference_audio is not None:
             reference = result.import_asset(reference_audio)
             result.state['reference_sample_id'] = reference.sample_id

@@ -5,6 +5,7 @@ import speech_agent.execution.sessions as execution_sessions
 from speech_agent.execution.router import ToolRouter
 from speech_agent.execution.sessions import SessionCoordinator
 from speech_agent.execution import TurnContext
+from speech_agent.audio import Project
 from contextlib import nullcontext
 import json
 import threading
@@ -98,6 +99,9 @@ def test_real_shared_harness_switch_fork_delete_keeps_process_and_tools(tmp_path
     source = tmp_path / 'input.wav'
     sf.write(source, np.ones(800) * .01, 8000)
     a, b = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source), SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    for session_id in (a, b):
+        project = Project(store.path(session_id) / 'project')
+        project.add_clip(project.original_sample_id)
     factory = lambda project, settings, *, context: ToolExecutor(project, settings, engines=Engines(), perception=Perception(), context=context)
     try:
         with execution_sessions.SessionCoordinator(store, config, service_factory=factory, backend_factory=http.backend) as runtime:
@@ -238,6 +242,9 @@ def test_real_switch_waits_for_python_tool_after_native_fetch_is_cancelled(tmp_p
     source = tmp_path / 'audio.wav'; sf.write(source, np.ones(800) * .01, 8000)
     store = SessionStore(tmp_path / 'sessions')
     a, b = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source), SessionCoordinator(store, {}, backend_factory=http.backend).create(audio=source)
+    for session_id in (a, b):
+        project = Project(store.path(session_id) / 'project')
+        project.add_clip(project.original_sample_id)
     factory = lambda project, settings, *, context: SlowService(project, settings, engines=Engines(), perception=Perception(), context=context)
     try:
         with execution_sessions.SessionCoordinator(store, config, service_factory=factory, backend_factory=http.backend) as runtime:
@@ -292,8 +299,9 @@ def test_real_single_run_routes_identity_and_writes_audio(tmp_path, monkeypatch,
             if len(requests) == 1:
                 answer = ('playing_inspect', {})
             elif len(requests) == 2:
-                clip_id = next(iter(previous[-1]['playlist']['clips']))
-                answer = ('playing_update', {'clip_id': clip_id, 'properties': {'gain': 2}})
+                assert not previous[-1]['playlist']['clips']
+                answer = ('playing_add', {'sample_id': previous[-1]['original_sample_id'],
+                                          'properties': {'gain': 2}})
             elif len(requests) == 3:
                 answer = ('mixing_render', {})
             elif len(requests) == 4:

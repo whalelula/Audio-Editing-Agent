@@ -24,6 +24,7 @@ def test_runner_preserves_candidates_and_commits_only_finished_audio(tmp_path, e
     source = tmp_path / 'input.wav'
     sf.write(source, np.ones(2400) * .1, 24000, subtype='FLOAT')
     project = Project.create(tmp_path / 'project', source)
+    project.add_clip(project.original_sample_id)
     router = ToolRouter({})
     class Worker(Engines):
         def close(self):
@@ -52,7 +53,7 @@ def test_runner_preserves_candidates_and_commits_only_finished_audio(tmp_path, e
     assert report['status'] == status
     assert report['committed'] is (status == 'completed')
     assert project.clips()[0].gain == gain
-    assert len(project.state['assets']) == 4  # input, baseline, retained target/residual
+    assert len(project.state['assets']) == 3  # input and retained target/residual
     assert not TurnContext.index(project.root)['active_turn']
     assert router.current is None
     context = TurnContext.latest(project.root)
@@ -67,7 +68,8 @@ def test_direct_tool_executor_renders_and_finishes_without_dsh(tmp_path):
     project = Project.create(tmp_path / 'project', source)
     context = TurnContext.create(project.root, 'Double volume')
     tools = ToolExecutor(project, {'model_services': {'enabled': []}}, context=context)
-    tools.call('playing_update', {'clip_id': project.clips()[0].clip_id, 'properties': {'gain': 2}})
+    assert not project.clips()
+    tools.call('playing_add', {'sample_id': project.original_sample_id, 'properties': {'gain': 2}})
     render = tools.call('mixing_render', {})
     report = tools.call('workflow_finish', {'render_id': render['render_id']})
     assert report['status'] == 'completed'
@@ -96,7 +98,7 @@ def test_entrypoints_apply_same_commit_and_rollback_decision(tmp_path, monkeypat
         return executor(project, config, engines=Engines(), perception=Perception(), context=context)
     def edit(router):
         tool = router.current
-        tool.call('playing_update', {'clip_id': tool.project.clips()[0].clip_id, 'properties': {'gain': 2}})
+        tool.call('playing_add', {'sample_id': tool.project.original_sample_id, 'properties': {'gain': 2}})
         if ending == 'interrupt':
             raise KeyboardInterrupt()
         if ending == 'complete':
@@ -141,5 +143,8 @@ def test_entrypoints_apply_same_commit_and_rollback_decision(tmp_path, monkeypat
             path = store.path(sid) / 'project'
     assert report['status'] == {'complete': 'completed', 'unfinished': 'incomplete', 'interrupt': 'cancelled'}[ending]
     assert report['committed'] is (ending == 'complete')
-    assert Project(path).clips()[0].gain == (2 if ending == 'complete' else 1)
+    if ending == 'complete':
+        assert Project(path).clips()[0].gain == 2
+    else:
+        assert not Project(path).clips()
     assert TurnContext.index(path)['active_turn'] is None

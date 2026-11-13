@@ -26,7 +26,7 @@
     "parameter_descriptions": {}
   },
   "playing_replace": {
-    "description": "Atomically replace a playback instance with one or more assets, retaining placement and all playback settings, including source start/end. Fails without changing the Playlist if any retained bound is invalid for a new source. Use after separation to avoid doubling the original; use playing_update when bounds or effects must change together with a source replacement.",
+    "description": "Atomically replace a playback instance with one or more assets, retaining placement and all playback settings, including source start/end. Fails without changing the Playlist if any retained bound is invalid for a new source. If no corresponding Clip exists, use playing_add. Use playing_replace after separation only when the source already has a Clip, to avoid doubling that playback; use playing_update when that Clip's bounds or effects must change together with its source.",
     "parameter_descriptions": {}
   },
   "mixing_render": {

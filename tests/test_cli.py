@@ -51,6 +51,7 @@ def test_render_existing_project_no_api(tmp_path,capsys):
     from speech_agent.audio import Project
     src=tmp_path/'a.wav';sf.write(src,np.ones(2400)*.1,24000,subtype='FLOAT')
     project=Project.create(tmp_path/'project',src)
+    project.add_clip(project.original_sample_id)
     project.update_clip(project.clips()[0].clip_id,gain=2)
     assert main(['render','--project',str(project.root)])==0
     result=json.loads(capsys.readouterr().out)
@@ -117,8 +118,8 @@ def test_run_commits_only_explicit_completion(tmp_path, monkeypatch, capsys, end
         from functools import partial
         call = partial(backend.call, **identity)
         state = call('playing_inspect', {})
-        clip = next(iter(state['playlist']['clips']))
-        call('playing_update', {'clip_id': clip, 'properties': {'gain': 2}})
+        assert not state['playlist']['clips']
+        call('playing_add', {'sample_id': state['original_sample_id'], 'properties': {'gain': 2}})
         if ending == 'stop': call('workflow_stop', {'reason': 'cannot complete'})
         if ending == 'error': raise RuntimeError('connection lost')
         if ending == 'cancel': raise KeyboardInterrupt()
@@ -133,7 +134,10 @@ def test_run_commits_only_explicit_completion(tmp_path, monkeypatch, capsys, end
     result = cli.run_task(args, {'dsh': {}, 'deepseek': {}, 'qwen': {}})
     assert result == (0 if ending == 'complete' else 2)
     project = Project(args.output_dir)
-    assert project.clips()[0].gain == (2 if ending == 'complete' else 1)
+    if ending == 'complete':
+        assert project.clips()[0].gain == 2
+    else:
+        assert not project.clips()
     assert not TurnContext.index(project.root).get('active_turn')
     captured = capsys.readouterr()
     assert '[计划]' in captured.err and 'Adjust gain' in captured.err

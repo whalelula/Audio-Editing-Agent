@@ -64,7 +64,7 @@ def test_analysis_after_duration_change_keeps_current_export(service):
     second.finish(service.call('workflow_finish', {'summary': 'Analysis complete'}))
     assert service.project.state['current_output_path'] == report['output_path']
     assert service.project.clips()[0].position == .2
-    assert service.project.state['playlist']['empty_duration'] == pytest.approx(.3)
+    assert service.project.state['playlist']['empty_duration'] == 0
 
 
 def test_repeated_no_export_finish_refreshes_completion_after_playback_change(service):

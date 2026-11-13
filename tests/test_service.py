@@ -48,6 +48,7 @@ class Perception:
 def service(tmp_path):
     src=tmp_path/'input.wav'; sf.write(src,np.ones(2400)*.1,24000,subtype='FLOAT')
     project=Project.create(tmp_path/'project',src)
+    project.add_clip(project.original_sample_id)
     return ToolExecutor(project,{'limits':{'max_tool_calls':50}},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Replace hello with goodbye'))
 
 

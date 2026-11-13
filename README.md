@@ -145,18 +145,18 @@ Qwen 每次完整描述或转写默认最多 600 秒（`qwen.total_timeout_secon
 - AudioSample 只保存音频数据、采样率、文件路径和 ID；声道数与时长由音频计算。不保存类别或操作历史，内容判断由 omni-lens 提供。新工程格式为 v6；只接受 v6，旧格式拒绝打开且不迁移。
 - AudioClip 是播放实例；不定义 arrangement track。`duration = (有效终点 - source_offset) / playback_rate`，不可直接赋值。`source_end` 是原素材内的秒数，默认 `None` 表示素材末尾；必须晚于起点且不超过素材时长。
 - `gain` 是线性幅度倍率，`0.5` 是半幅、约 −6.02 dB。不支持包络或自动化；`position` 保存在 AudioClip 中，Playlist 管理 Clip。多个 Clip 可引用同一资产，独立调整播放属性。
-- 分离结果进入播放时，使用原子替换移除原始播放实例，原始资产仍在库中。
+- 分离结果进入播放时，若原素材已有对应 Clip，使用原子替换移除该播放实例；没有对应 Clip 时，使用 `playing_add` 显式加入选定结果。原始资产仍在库中。
 - 支持按明确素材时间裁切；转录本身不提供可靠的逐词时间。其他片段不会随编辑时长自动移动。变调不变速，变速不变调。
 - 每个工程一个 Playlist，保存片段引用及输出格式。片段可以重叠，重叠部分相加、间隔为静音；没有轨道数限制、Mixer 或 master gain。
 - LLM 可依据证据重复编辑和观察，无需修正标志。默认每任务最多 60 次音频工具调用、6 次引擎调用；官方 skill、todo 工具不计入音频预算，整个任务仍受总时限约束。最小修改和重试策略由 skill 指导。
-- 支持 libsndfile 可读的单/双声道输入。有输入录音时，输出沿用其采样率和声道布局；纯文本/仅参考音频任务由首次放入 Playlist 的资产确定输出格式；模型资产保留原生格式，播放时转换。浮点输出可保留超过满幅的峰值，报告会标记，不私自降低音量。
+- 支持 libsndfile 可读的单/双声道输入。所有新建工程均由首次显式放入 Playlist 的资产确定输出采样率和声道布局；模型资产保留原生格式，播放时转换。浮点输出可保留超过满幅的峰值，报告会标记，不私自降低音量。
 - 默认限制输入及导出为 600 秒、6,000 万个声道采样值，可通过 `render_limits` 调整；超限返回错误，不分配巨大的时间线数组。
 
 ## 工程格式
 
 `AudioSample` 是静态资产；`AudioClip` 引用素材并保存播放属性；`Playlist` 持有全部片段及输出格式。素材保持原样，Playing 在播放时执行 DSP；`dsp_apply` 则将指定处理保存为另一个独立素材。`project.json` 使用 `version: 6`，播放状态统一保存在 `playlist` 中，片段位于 `playlist.clips`。导出记录保存完整 Playlist 快照，播放属性或输出格式变化后，旧导出不能用于完成当前任务，旧观察不能证明变化后的声音。
 
-非空 Playlist 从时间零导出到最后一个片段结束。移除全部片段后，导出与本轮开始时播放内容等长的静音；单次任务沿用输入时长。这个备用时长保存在 `playlist.empty_duration`，不影响非空 Playlist 的长度。没有初始音频的空工程不能导出。
+新建工程的 Playlist 为空，导入输入或参考音频不预留静音时长，也不初始化输出格式；由 Agent 使用 `playing_add` 显式加入需要输出的片段。非空 Playlist 从时间零导出到最后一个片段结束。移除全部片段后，只有已有正值 `playlist.empty_duration` 时才能导出该时长的静音；该备用时长不影响非空 Playlist 的长度。没有片段且没有备用时长的 Playlist 不能导出。
 
 `operations.jsonl` 每行对应一次成功的模型或 DSP 素材处理，SAM target/residual 共用一条；普通导入和 Playing 渲染不新增此记录。DSP 记录输入素材、实际参数、输出素材和所属轮次。来源关系用于追溯生成输入；参考由 DSH 根据任务明确选择。已有 SAM 详细追踪文件只保存相对路径引用；不重复保存候选列表、音频属性或工程快照。操作记录在失败轮次后保留，随会话分支复制。
 
@@ -192,7 +192,8 @@ conda run --no-capture-output --prefix "$speech_env_prefix" python -m pip check
 from speech_agent.audio import Project
 
 project = Project.create('runs/python-new', 'input.wav')
-project.update_clip(project.clips()[0].clip_id, gain=0.5)
+clip = project.add_clip(project.original_sample_id)
+project.update_clip(clip.clip_id, gain=0.5)
 print(project.export()['path'])
 ```
 

@@ -18,6 +18,7 @@ def audio_file(tmp_path, name='input', sr=24000, channels=1, seconds=.1):
 
 def test_playlist_is_the_only_saved_playback_state(tmp_path):
     project = Project.create(tmp_path / 'p', audio_file(tmp_path))
+    project.add_clip(project.original_sample_id)
     clip = project.clips()[0]
     project.add_clip(clip.source.sample_id, position=.2, gain=2)
     saved = json.loads((project.root / 'project.json').read_text())
@@ -35,15 +36,15 @@ def test_playlist_is_the_only_saved_playback_state(tmp_path):
 
 
 def test_format_is_chosen_by_first_placed_asset_not_import(tmp_path):
-    project = Project.create(tmp_path / 'p', None)
-    unused = project.import_asset(audio_file(tmp_path, 'unused', 16000, 1))
+    project = Project.create(tmp_path / 'p', audio_file(tmp_path, 'unused', 16000, 1, .2))
+    unused = project.sample(project.original_sample_id)
     chosen = project.import_asset(audio_file(tmp_path, 'chosen', 48000, 2))
     assert project.state.get('sample_rate') is None
     assert project.state.get('playlist', {}).get('sample_rate') is None
     with pytest.raises(ValueError, match='empty'):
         project.export()
     project.add_clip(chosen.sample_id)
-    project.add_clip(unused.sample_id)
+    project.add_clip(unused.sample_id, source_end=.05)
     result = project.export()
     assert (result['sample_rate'], result['channels'], result['frames']) == (48000, 2, 4800)
     assert 'clips' not in result
@@ -61,10 +62,12 @@ def test_old_project_is_rejected_without_rewriting_files(tmp_path, version):
     assert (root / 'project.json').read_text() == content
 
 
-def test_empty_playlist_uses_current_turn_length_and_survives_reopen(tmp_path):
+def test_explicit_empty_playlist_length_survives_turns_and_reopen(tmp_path):
     project = Project.create(tmp_path / 'p', audio_file(tmp_path))
+    project.add_clip(project.original_sample_id)
     first = TurnTransaction(project, 'move later').begin()
     project.update_clip(project.clips()[0].clip_id, position=.2)
+    project.playlist.remember_empty_duration(.3)
     first.finish({'status': 'completed', 'output_path': None})
     second = TurnTransaction(project, 'remove all sound').begin()
     project.remove_clip(project.clips()[0].clip_id)
@@ -74,12 +77,14 @@ def test_empty_playlist_uses_current_turn_length_and_survives_reopen(tmp_path):
     second.finish({'status': 'completed', 'output_path': None})
     reopened = Project(project.root)
     third = TurnTransaction(reopened, 'keep silence').begin()
-    assert reopened.sample(third.context.state['baseline_sample_id']).duration == .3
+    assert 'baseline_sample_id' not in third.context.state
+    assert not (third.directory / 'baseline.wav').exists()
+    assert reopened.playlist.snapshot()['empty_duration'] == .3
     assert reopened.render().shape == (7200, 1)
     third.finish({'status': 'completed', 'output_path': None})
 
 
-def test_generated_playback_can_be_deleted_in_followup(tmp_path):
+def test_deleting_generated_playback_does_not_reserve_silence(tmp_path):
     project = Project.create(tmp_path / 'p', None)
     first = TurnTransaction(project, 'generate').begin()
     asset = project.import_asset(audio_file(tmp_path))
@@ -87,15 +92,17 @@ def test_generated_playback_can_be_deleted_in_followup(tmp_path):
     first.finish({'status': 'completed', 'output_path': None})
     second = TurnTransaction(project, 'remove all').begin()
     project.remove_clip(project.clips()[0].clip_id)
-    output = project.render()
-    assert output.shape == (2400, 1)
-    assert not output.any()
+    assert project.playlist.snapshot()['empty_duration'] == 0
+    with pytest.raises(ValueError, match='empty'):
+        project.render()
     second.finish({'status': 'completed', 'output_path': None})
 
 
 def test_failed_turn_restores_whole_playlist_including_format_and_empty_length(tmp_path):
     project = Project.create(tmp_path / 'p', audio_file(tmp_path))
+    project.add_clip(project.original_sample_id)
     project.update_clip(project.clips()[0].clip_id, position=.2)
+    project.playlist.remember_empty_duration(.3)
     before = project.snapshot()
     turn = TurnTransaction(project, 'remove sound').begin()
     project.remove_clip(project.clips()[0].clip_id)
@@ -108,6 +115,7 @@ def test_failed_turn_restores_whole_playlist_including_format_and_empty_length(t
 @pytest.mark.parametrize('property,value', [('sample_rate', 48000), ('channels', 2), ('empty_duration', .2)])
 def test_completion_is_invalidated_by_playlist_settings(service, property, value):
     if property == 'empty_duration':
+        service.project.playlist.remember_empty_duration(.1)
         service.project.remove_clip(service.project.clips()[0].clip_id)
     previous = call(service, 'mixing_render')
     call(service, 'omni_review', criteria='Fulfill the requested change and preserve protected content', render_id=previous['render_id'])

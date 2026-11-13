@@ -32,12 +32,15 @@ def test_create_uses_explicit_root_and_copies_audio(tmp_path, audio):
     assert session_id.startswith('session-')
     assert TurnContext.latest(project.root) is None
     assert project.state['render_limits']['max_samples'] == 10000
-    assert project.clips()[0].source.data[0, 0] == pytest.approx(.125)
-    assert project.clips()[0].source.file_path.startswith(str(session))
+    sample = project.sample(project.original_sample_id)
+    assert sample.data[0, 0] == pytest.approx(.125)
+    assert sample.file_path.startswith(str(session))
+    assert project.playlist.snapshot() == dict(
+        clips={}, sample_rate=None, channels=None, empty_duration=0.0)
     assert store.metadata(session_id)['last_status'] == 'new'
     assert store.list() == [store.metadata(session_id)]
     audio.unlink()
-    assert project.clips()[0].source.data[0, 0] == pytest.approx(.125)
+    assert project.sample(project.original_sample_id).data[0, 0] == pytest.approx(.125)
 
 
 def test_default_root_is_workspace_local(tmp_path, monkeypatch):
@@ -111,6 +114,7 @@ def test_fork_copies_project_turns_and_rewrites_paths_without_sharing_files(tmp_
     source_id = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio)
     source = store.path(source_id)
     source_project = Project(source / 'project')
+    source_project.add_clip(source_project.original_sample_id)
     sample = source_project.sample(source_project.original_sample_id)
     turn = TurnTransaction(source_project, 'Inspect the audio').begin()
     turn.context.record_render({'path': str(source / 'project' / 'renders' / 'out.wav')})
@@ -147,6 +151,7 @@ def test_fork_with_dotdot_root_keeps_child_report_and_output_after_parent_delete
     store = SessionStore(tmp_path / 'alias' / '..' / 'sessions')
     parent = SessionCoordinator(store, {}, backend_factory=http.backend).create(audio)
     project = Project(store.path(parent) / 'project')
+    project.add_clip(project.original_sample_id)
     turn = TurnTransaction(project, 'Export the audio').begin()
     render = project.export()
     turn.context.record_render(render)
@@ -198,7 +203,9 @@ def test_delete_is_session_only_and_parent_child_independent(tmp_path, audio):
     SessionCoordinator(store, {}, backend_factory=http.backend).delete(source_id)
     assert not store.path(source_id).exists()
     assert external.read_text() == 'keep'
-    assert Project(store.path(child_id) / 'project').clips()[0].source.data[0, 0] == pytest.approx(.125)
+    child_project = Project(store.path(child_id) / 'project')
+    assert not child_project.clips()
+    assert child_project.sample(child_project.original_sample_id).data[0, 0] == pytest.approx(.125)
     assert (store.root / '.locks' / f'{source_id}.lock').exists()
 
 

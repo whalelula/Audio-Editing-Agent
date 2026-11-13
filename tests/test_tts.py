@@ -170,6 +170,7 @@ def test_runtime_pe_duration_override_and_role_validation(tmp_path,monkeypatch):
 def test_final_generation_judge_selected_even_when_project_has_original(tmp_path):
     src=tmp_path/'original.wav';sf.write(src,np.ones(800)*.1,8000)
     p=Project.create(tmp_path/'p',src)
+    p.add_clip(p.original_sample_id)
     s=ToolExecutor(p,{},engines=Engines(),perception=Perception(), context=TurnContext.create(p.root, 'Generate speech saying Hello world'))
     result=s.call('AuK-generate-tool',{'instruction':'Generate speech saying Hello world'})
     s.call('playing_replace',{'clip_id':p.clips()[0].clip_id,'source_ids':[result['sample_id']]})
@@ -227,6 +228,7 @@ def test_multiple_generations_final_review_uses_full_user_request(tts):
 def test_generated_replacement_remains_tts_after_followup_edit(tmp_path):
     source=tmp_path/'original.wav';sf.write(source,np.ones(800)*.1,8000)
     project=Project.create(tmp_path/'project',source)
+    project.add_clip(project.original_sample_id)
     s=ToolExecutor(project,{},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Generate speech saying Hello world'))
     generated=s.call('AuK-generate-tool',{'instruction':'Generate speech saying Hello world'})
     edited=s.call('AuK-edit-tool',{'sample_id':generated['sample_id'],'instruction':'Make happier'})
@@ -239,6 +241,7 @@ def test_generated_replacement_remains_tts_after_followup_edit(tmp_path):
 def test_multiple_generated_clips_preserve_shared_voice_reference(tmp_path):
     source=tmp_path/'original.wav';sf.write(source,np.ones(800)*.1,8000)
     project=Project.create(tmp_path/'project',source)
+    project.add_clip(project.original_sample_id)
     s=ToolExecutor(project,{},engines=Engines(),perception=Perception(), context=TurnContext.create(project.root, 'Generate two phrases in the input speaker voice'))
     outputs=[]
     for words in ['Hello', 'world']:
