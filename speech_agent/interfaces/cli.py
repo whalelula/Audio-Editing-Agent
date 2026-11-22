@@ -1,12 +1,13 @@
 """Project CLI: doctor, autonomous run, and deterministic offline rendering."""
 from __future__ import annotations
 import argparse
+import copy
 import json
 from pathlib import Path
 import sys
 import uuid
 
-from speech_agent.configuration.loader import load_config, load_credentials, safe_config
+from speech_agent.configuration.loader import load_config, load_credentials, resolve_required_paths, safe_config
 from speech_agent.audio import Project
 from speech_agent.audio.storage import write_json
 from speech_agent.models.errors import redact_secrets
@@ -30,6 +31,9 @@ def run_task(args,config):
 
 
 def _run_prepared_task(args, config):
+    from speech_agent.execution.catalogue import required_engines
+    config = copy.deepcopy(config)
+    resolve_required_paths(config, required_engines(config))
     from speech_agent.execution.tools import ToolExecutor
     from speech_agent.execution.router import ToolRouter
     from speech_agent.execution.runner import TurnRunner
