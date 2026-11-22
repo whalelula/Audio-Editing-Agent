@@ -11,20 +11,13 @@ from urllib.parse import urlsplit
 from speech_agent.models.clients import JsonlWorker
 from speech_agent.models.host import ModelHost
 from speech_agent.models.service_http import make_server
-from speech_agent.models.registry import get_model
+from speech_agent.models.environment import worker_environment
 
 
 def create_worker(config, engine, log_path):
     cfg = config[engine]
     repo = Path(cfg['repo']).resolve()
-    env = os.environ.copy()
-    env['PYTHONPATH'] = os.pathsep.join([*(str(repo/path) for path in get_model(engine).installation.source_paths), env.get('PYTHONPATH', '')])
-    env['HF_HUB_OFFLINE'] = '1' if cfg.get('offline', True) else '0'
-    env['TRANSFORMERS_OFFLINE'] = env['HF_HUB_OFFLINE']
-    if cfg.get('hf_cache'):
-        env['HF_HUB_CACHE'] = str(cfg['hf_cache'])
-    env.update(TOKENIZERS_PARALLELISM='false', PYTHONUNBUFFERED='1')
-    env.setdefault('OMP_NUM_THREADS', '4')
+    env = worker_environment(config, engine)
     return JsonlWorker([cfg['python'], '-u', Path(__file__).with_name('worker.py'), engine],
                       timeout=cfg.get('timeout', 1800), cwd=str(repo), env=env, log_path=log_path)
 
@@ -44,6 +37,13 @@ def main():
         threading.Thread(target=server.shutdown, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
+    if 'lease_pipe' in record:
+        def watch_lease():
+            with os.fdopen(record['lease_pipe'], 'rb') as lease:
+                lease.read(1)
+            stop()
+        threading.Thread(target=watch_lease, daemon=True).start()
+
     def preload():
         try:
             host.start()

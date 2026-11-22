@@ -84,6 +84,26 @@ def enabled_engines(config):
     return tuple(values)
 
 
+def on_demand_engines(config):
+    enabled = enabled_engines(config)
+    values = config.get('model_services', {}).get('on_demand', [])
+    if (not isinstance(values, list) or
+            any(not isinstance(value, str) or value not in MODELS for value in values) or
+            len(set(values)) != len(values)):
+        raise ValueError('model_services.on_demand must list distinct known engine names')
+    outside = set(values) - set(enabled)
+    if outside:
+        raise ValueError(
+            'model_services.on_demand must be a subset of model_services.enabled: '
+            + ', '.join(sorted(outside)))
+    return tuple(values)
+
+
+def preloaded_engines(config):
+    deferred = set(on_demand_engines(config))
+    return tuple(name for name in enabled_engines(config) if name not in deferred)
+
+
 register_model(ModelSpec(
     name='sam',
     validation=ValidationSpec('speech_agent.models.sam.validation:validate', requires_audio=True),

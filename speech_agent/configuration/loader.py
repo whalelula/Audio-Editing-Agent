@@ -24,8 +24,9 @@ from .paths import PATH_FIELDS, _ConfigPath, _read_layer, resolve_required_paths
 
 def validate_settings(config):
     from speech_agent.models.remote import service_url
-    from speech_agent.models.registry import enabled_engines, MODELS, implementation
+    from speech_agent.models.registry import enabled_engines, on_demand_engines, MODELS, implementation
     enabled_engines(config)
+    on_demand_engines(config)
     for engine in MODELS:
         service_url(config,engine)
     for variable in ('SPEECH_AGENT_ENV_ROOT', 'SPEECH_AGENT_NODE'):

@@ -1,0 +1,73 @@
+{
+  "dsh": {
+    "api_key_file": "/mnt/data4/zhangjunan/workspace/wanglu/.secrets/deepseek_api_key"
+  },
+  "deepseek": {
+    "api_key_file": "/mnt/data4/zhangjunan/workspace/wanglu/.secrets/deepseek_api_key"
+  },
+  "qwen": {
+    "provider": "cloud",
+    "cloud": {
+      "base_url": "https://api.siliconflow.cn/v1",
+      "model": "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+      "api_key_env": "QWEN_CAPTIONER_API_KEY",
+      "api_key_file": "/mnt/data4/zhangjunan/workspace/wanglu/.secrets/qwen_captioner_api_key",
+      "timeout_seconds": 300,
+      "max_tokens": 4096,
+      "max_retries": 2,
+      "audio_content_type": "audio_url"
+    }
+  },
+  "model_services": {
+    "enabled": [
+      "sam",
+      "ace_step",
+      "auk",
+      "stable_audio"
+    ],
+    "state_dir": "/mnt/nas2/zhangjunan/workspace/wanglu/editing-agent-results/MMAE/all_modality_v0_1122_holdout50/model-services",
+    "on_demand": [
+      "ace_step",
+      "auk",
+      "stable_audio"
+    ]
+  },
+  "skills": {
+    "core": "using-sound-editing-superpowers",
+    "directories": [
+      "/mnt/data4/zhangjunan/workspace/wanglu/editing-agent-v0/skills/sound_editing_superpowers"
+    ]
+  },
+  "sam": {
+    "service_url": "http://127.0.0.1:18512",
+    "device": "cuda:0",
+    "judge_device": "cuda:1",
+    "checkpoint": "/mnt/data4/zhangjunan/workspace/wanglu/models/sam-audio-large",
+    "t5_path": "/mnt/data4/zhangjunan/workspace/wanglu/models/t5-base",
+    "judge_checkpoint": "/mnt/data4/zhangjunan/workspace/wanglu/models/sam-audio-judge",
+    "span_checkpoint": "/mnt/data4/zhangjunan/workspace/wanglu/models/pe-a-frame-large",
+    "clap_checkpoint": "/mnt/data4/zhangjunan/workspace/wanglu/models/clap/630k-best.pt",
+    "hf_cache": "/mnt/data4/zhangjunan/workspace/wanglu/models/sam-audio-hf/hub"
+  },
+  "ace_step": {
+    "service_url": "http://127.0.0.1:18515",
+    "device": "cuda:2",
+    "checkpoint_root": "/mnt/data4/zhangjunan/workspace/wanglu/editing-agent-all-modality/.runtime/ace_step/checkpoints"
+  },
+  "auk": {
+    "service_url": "http://127.0.0.1:18503",
+    "device": "cuda:2",
+    "python": "/mnt/data4/zhangjunan/miniconda3/envs/speech-editing-agent-auk/bin/python",
+    "config": "/mnt/data4/zhangjunan/workspace/lisiqi/AuK/ckpts/AuK/config.yaml",
+    "checkpoint": "/mnt/data4/zhangjunan/workspace/lisiqi/AuK/ckpts/AuK/auk_base.safetensors",
+    "qwen_path": "/mnt/data4/zhangjunan/workspace/lisiqi/AuK/ckpts/Qwen2.5-Omni-3B"
+  },
+  "stable_audio": {
+    "service_url": "http://127.0.0.1:18504",
+    "device": "cuda:2",
+    "python": "/mnt/data4/zhangjunan/miniconda3/envs/speech-editing-agent-stable_audio/bin/python",
+    "config": "/mnt/data4/zhangjunan/workspace/wanglu/models/stable-audio-3-medium-27b5a21b791b1b033d193a9e1e3ce78493f102f9/model_config.json",
+    "checkpoint": "/mnt/data4/zhangjunan/workspace/wanglu/models/stable-audio-3-medium-27b5a21b791b1b033d193a9e1e3ce78493f102f9/model.safetensors",
+    "t5_path": "/mnt/data4/zhangjunan/workspace/wanglu/models/stable-audio-3-medium-27b5a21b791b1b033d193a9e1e3ce78493f102f9/t5gemma-b-b-ul2"
+  }
+}

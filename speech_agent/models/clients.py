@@ -203,16 +203,32 @@ class EngineManager:
         self.config = config
         self.workers = {}
         self._lock = threading.RLock()
-        self._cancelled = False
+        self._cancelled = threading.Event()
+        from speech_agent.models.lifecycle import OnDemandModelServices
+        self._on_demand = OnDemandModelServices(config)
+        self._queued_engines = self._on_demand.allowed if config.get('_queue_on_demand') else ()
 
     def _worker(self, engine):
         with self._lock:
-            if self._cancelled:
+            if self._cancelled.is_set():
+                raise EngineError('Engine manager was cancelled; create a new manager for a new task')
+        if engine not in self._queued_engines:
+            self._on_demand.activate(engine)
+        with self._lock:
+            if self._cancelled.is_set():
+                self._on_demand.close()
                 raise EngineError('Engine manager was cancelled; create a new manager for a new task')
             if engine not in self.workers:
                 from speech_agent.models.remote import RemoteWorker
                 self.workers[engine] = RemoteWorker(self.config, engine)
             return self.workers[engine]
+
+    def _request(self, engine, payload):
+        if engine not in self._queued_engines:
+            return self._worker(engine).request(payload)
+        from speech_agent.models.lifecycle import queued_model_service
+        with queued_model_service(self.config, engine, self._cancelled):
+            return self._worker(engine).request(payload, cancelled=self._cancelled)
 
     @staticmethod
     def _validate(source_path, text, output_dir, *, allow_no_source=False):
@@ -229,7 +245,7 @@ class EngineManager:
 
     def separate(self, source_path: str, description: str, output_dir: str, seed: int = 0) -> dict:
         source, output = self._validate(source_path, description, output_dir)
-        return self._worker('sam').request({
+        return self._request('sam', {
             'op': 'separate', 'source_path': source,
             'description': description, 'output_dir': output, 'seed': int(seed),
         })
@@ -248,7 +264,7 @@ class EngineManager:
             raise ValueError('edit requires a nonempty transcript from the selected Qwen backend')
         from speech_agent.perception.config import qwen_identity
         asr_backend=qwen_identity(self.config.get('qwen',{}))
-        return self._worker('auk').request({
+        return self._request('auk', {
             'op': 'edit',
             'source_path': source, 'instruction': instruction, 'output_dir': output,
             'seed': int(seed), 'transcript': transcript, 'operation': operation, 'target_duration': target_duration,
@@ -262,7 +278,7 @@ class EngineManager:
         source,output=self._validate(source_path,instruction,output_dir,allow_no_source=operation=='text_to_audio')
         duration=validate_operation(operation,sf.info(source).duration if source else None,
                                     target_duration,strength,regions)
-        return self._worker('stable_audio').request({
+        return self._request('stable_audio', {
             'op':'generate','source_path':source,
             'instruction':instruction,'output_dir':output,'operation':operation,
             'target_duration':duration,'strength':strength,'regions':regions,
@@ -278,7 +294,7 @@ class EngineManager:
         reference=arguments.get('reference_audio_path')
         if reference is not None and not Path(reference).is_file():
             raise FileNotFoundError(reference)
-        return self._worker('ace_step').request({
+        return self._request('ace_step', {
             'op':'generate','source_path':source,
             'instruction':instruction,'output_dir':output,'operation':operation,'seed':seed,**arguments,
         })
@@ -295,7 +311,7 @@ class EngineManager:
         instruments = validate_request(info.frames/info.samplerate, instruments)
         output = Path(output_dir).expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)
-        return self._worker('muscriptor').request(dict(op='transcribe',
+        return self._request('muscriptor', dict(op='transcribe',
             source_path=str(source), output_dir=str(output), instruments=instruments))
 
     def music_analyze(self, source_path: str, question: str, output_dir: str,
@@ -305,7 +321,7 @@ class EngineManager:
         inputs = audio_inputs(source_path, reference_path, check_samples=True)
         output = Path(output_dir).expanduser().resolve()
         output.mkdir(parents=True, exist_ok=True)
-        return self._worker('moss_music').request(dict(op='analyze',
+        return self._request('moss_music', dict(op='analyze',
             source_path=inputs[0]['path'], question=question, output_dir=str(output),
             reference_path=inputs[1]['path'] if len(inputs)==2 else None))
 
@@ -313,18 +329,22 @@ class EngineManager:
         # Terminal task cancellation also prevents a delayed transcription request
         # from starting a new GPU worker after shutdown began.
         with self._lock:
-            self._cancelled = True
+            self._cancelled.set()
             workers = list(self.workers.values())
         for worker in workers:
             worker.cancel()
+        self._on_demand.close()
 
     def close(self):
-        # Disconnect this task only; services retain their model weights.
+        # Disconnect persistent services and release any task-owned deferred model.
         with self._lock:
+            if self._queued_engines:
+                self._cancelled.set()
             workers = list(self.workers.values())
             self.workers.clear()
         for worker in workers:
             worker.close()
+        self._on_demand.close()
 
     def __enter__(self):
         return self

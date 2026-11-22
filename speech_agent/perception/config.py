@@ -10,10 +10,12 @@ BACKENDS = {
                'timeout_seconds':300, 'max_tokens':4096, 'max_request_audio_seconds':60},
     'cloud': {'base_url':'https://dashscope.aliyuncs.com/compatible-mode/v1',
               'model':'qwen3.8-omni-flash', 'api_key_env':'DASHSCOPE_API_KEY',
-              'timeout_seconds':120, 'max_tokens':4096, 'max_retries':2},
+              'timeout_seconds':120, 'max_tokens':4096, 'max_retries':2,
+              'audio_content_type':'input_audio'},
 }
 CONNECTION_FIELDS = {'base_url','model','api_key','api_key_env','api_key_file','timeout_seconds',
-                     'max_tokens','max_retries','audio_raw_b64','max_request_audio_seconds'}
+                     'max_tokens','max_retries','audio_raw_b64','audio_content_type',
+                     'max_request_audio_seconds'}
 
 
 def resolve_qwen(config: dict) -> dict:
@@ -36,7 +38,8 @@ def resolve_qwen(config: dict) -> dict:
     cfg.update(copy.deepcopy(BACKENDS[provider]))
     cfg.update(copy.deepcopy(backend))
     cfg['provider']=provider
-    if provider=='remote' and ({'api_key_env','api_key_file','max_retries','audio_raw_b64'} & backend.keys()):
+    if provider=='remote' and ({'api_key_env','api_key_file','max_retries','audio_raw_b64',
+                                'audio_content_type'} & backend.keys()):
         raise ValueError('Remote Qwen uses no API credential, automatic network retries or cloud media options')
     for field in ('window_seconds','total_timeout_seconds','timeout_seconds'):
         value=cfg[field]
@@ -49,6 +52,8 @@ def resolve_qwen(config: dict) -> dict:
     for field,minimum in [('max_tokens',1),('max_inline_bytes',4096)]:
         if isinstance(cfg[field],bool) or not isinstance(cfg[field],int) or cfg[field]<minimum:
             raise ValueError(f'qwen {field} must be an integer >= {minimum}')
+    if provider=='cloud' and cfg['audio_content_type'] not in {'input_audio','audio_url'}:
+        raise ValueError('qwen.cloud.audio_content_type must be input_audio or audio_url')
     if not isinstance(cfg['model'],str) or not cfg['model'].strip():
         raise ValueError('Qwen model must be nonempty')
     try:
@@ -64,3 +69,10 @@ def resolve_qwen(config: dict) -> dict:
 def qwen_identity(config: dict) -> dict:
     selected=resolve_qwen(config)
     return {key:selected[key] for key in ('provider','base_url','model')}
+
+
+def siliconflow_audio_url(config: dict) -> bool:
+    """Scope the verified uncapped inline route to SiliconFlow audio_url requests."""
+    return (config.get('provider') == 'cloud'
+            and config.get('audio_content_type') == 'audio_url'
+            and urlsplit(config.get('base_url', '')).hostname == 'api.siliconflow.cn')

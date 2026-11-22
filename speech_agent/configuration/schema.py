@@ -20,7 +20,7 @@ FIELDS = {
     'render_limits': {'max_duration_seconds', 'max_samples'},
     'dsp': set(),
     'beats': {'python', 'checkpoint', 'timeout_seconds'},
-    'model_services': {'enabled', 'state_dir'},
+    'model_services': {'enabled', 'on_demand', 'state_dir'},
     'skills': {'core', 'directories'},
 }
 BOOL_FIELDS = {'audio_raw_b64'}
@@ -91,7 +91,7 @@ def validate_types(config):
         elif key in NUMBER_FIELDS:
             valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
             expected = 'a finite number'
-        elif key in {'enabled', 'directories'}:
+        elif key in {'enabled', 'on_demand', 'directories'}:
             valid = isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
             expected = 'a list of nonempty strings'
         else:

@@ -16,7 +16,9 @@ import uuid
 from speech_agent.models.clients import EngineError
 from speech_agent.models.remote import service_url, state_dir, http_call
 from speech_agent.models.host import model_settings
-from speech_agent.models.registry import model_names, get_model, enabled_engines
+from speech_agent.models.registry import (
+    model_names, get_model, enabled_engines, on_demand_engines, preloaded_engines,
+)
 
 
 def private_json(path, value):
@@ -110,6 +112,8 @@ def _matching_health(config, engine, record, *, timeout=2):
         raise EngineError(f'{engine} service identity differs from its registry record')
     if record['url'] != service_url(config, engine) or status['settings'] != model_settings(config, engine):
         raise EngineError(f'{engine} service is running with different settings; stop it explicitly')
+    if config.get('_queue_on_demand') and record.get('cuda_visible_devices') != os.environ.get('CUDA_VISIBLE_DEVICES'):
+        raise EngineError(f'{engine} service uses a different CUDA_VISIBLE_DEVICES allocation')
     return dict(status, url=record['url'], log=record['daemon_log'], configuration_matches=True)
 
 
@@ -140,7 +144,7 @@ def _startup_timeout(engine, deadline):
     return min(2, remaining)
 
 
-def _prepare_service(config, engine, deadline, output):
+def _prepare_service(config, engine, deadline, output, *, lease_fds=(), cancelled=None):
     from speech_agent.configuration.loader import resolve_required_paths
     resolve_required_paths(config, [engine])
     directory = state_dir(config)
@@ -169,17 +173,21 @@ def _prepare_service(config, engine, deadline, output):
             private_json(config_path,safe_config(config))
             record = dict(engine=engine, url=url, token=secrets.token_urlsafe(32),
                           instance_id=instance, config_path=str(config_path),
+                          cuda_visible_devices=os.environ.get('CUDA_VISIBLE_DEVICES'),
                           worker_log=str(run_dir/'worker.log'),daemon_log=str(run_dir/'service.log'))
+            if lease_fds:
+                record['lease_pipe'] = lease_fds[1]
             launch_record = run_dir/'launch.json'
             private_json(launch_record,record)
-            env=os.environ.copy()
             from speech_agent.configuration.loader import V1
-            env['PYTHONPATH']=os.pathsep.join([str(V1),env.get('PYTHONPATH','')])
+            from speech_agent.python_environment import isolated_python_environment
+            env=isolated_python_environment(V1)
             env['PYTHONUNBUFFERED']='1'
             with os.fdopen(os.open(record['daemon_log'],os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'ab') as log:
                 process=subprocess.Popen([sys.executable,'-B','-m','speech_agent.models.bootstrap',
                                           '--record',str(launch_record)],cwd=V1,env=env,
-                                         stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
+                                         stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                                         start_new_session=True,pass_fds=lease_fds)
             record.update(pid=process.pid,process_stamp=process_stamp(process.pid))
             try:
                 private_json(directory/f'{engine}.json',record)
@@ -192,6 +200,8 @@ def _prepare_service(config, engine, deadline, output):
     print(f'[{engine}] waiting for model readiness', file=output, flush=True)
     try:
         while time.monotonic() < deadline:
+            if cancelled is not None and cancelled.is_set():
+                raise EngineError('Model request cancelled during startup')
             if process is not None and process.poll() is not None:
                 raise EngineError(f'{engine} service startup failed; see {record["daemon_log"]} and {record["worker_log"]}')
             try:
@@ -246,10 +256,11 @@ def _prepare_service(config, engine, deadline, output):
         raise
 
 
-def _ready_service(config, engine, output):
+def _ready_service(config, engine, output, *, lease_fds=(), cancelled=None):
     deadline = time.monotonic() + float(config.get(engine, {}).get('timeout', 1800))
     with service_lock(state_dir(config), engine+'.start', deadline=deadline):
-        return _prepare_service(config, engine, deadline, output)
+        return _prepare_service(config, engine, deadline, output,
+                                lease_fds=lease_fds, cancelled=cancelled)
 
 
 def start_service(config, engine):
@@ -258,18 +269,101 @@ def start_service(config, engine):
     return status
 
 
+class OnDemandModelServices:
+    """Own at most one deferred service so colocated models can swap safely."""
+    def __init__(self, config, *, output=None):
+        self.config = config
+        self.output = sys.stderr if output is None else output
+        self.allowed = frozenset(on_demand_engines(config))
+        self._active = None
+        import threading
+        self._lock = threading.RLock()
+
+    def activate(self, engine):
+        if engine not in self.allowed:
+            return None
+        with self._lock:
+            if self._active is not None and self._active[0] == engine:
+                status = service_status(self.config, engine)
+                if status['phase'] not in {'stopped', 'unreachable'}:
+                    return status
+                self._active = None
+            self._stop_active()
+            status, record = _ready_service(self.config, engine, self.output)
+            if record is None:
+                raise EngineError(
+                    f'{engine} is configured on demand but its service is externally owned; '
+                    f'stop it before running the shared-GPU task')
+            self._active = (engine, record)
+            return status
+
+    def _stop_active(self):
+        if self._active is None:
+            return
+        engine, record = self._active
+        _stop_owned(self.config, engine, record)
+        self._active = None
+
+    def close(self):
+        with self._lock:
+            self._stop_active()
+
+
 @contextmanager
-def prepared_model_services(config, *, output=None):
-    """Prepare every enabled model; stop only this invocation's new instances."""
+def queued_model_service(config, engine, cancelled):
+    """Reserve the chat group's shared GPU until the deferred daemon exits."""
+    directory = state_dir(config)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(directory/'on-demand-gpu.lock', os.O_CREAT|os.O_RDWR, 0o600), 'a') as lock:
+        waiting = False
+        while not cancelled.is_set():
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not waiting:
+                    print(f'[{engine}] waiting for the shared GPU', file=sys.stderr, flush=True)
+                    waiting = True
+                cancelled.wait(.1)
+        if cancelled.is_set():
+            raise EngineError('Model request cancelled while waiting for the shared GPU')
+        for deferred in on_demand_engines(config):
+            existing = read_record(directory, deferred)
+            if existing and alive(existing):
+                raise EngineError(f'{deferred} is already running outside the shared GPU queue')
+        read_fd, write_fd = os.pipe()
+        try:
+            _, record = _ready_service(config, engine, sys.stderr,
+                                       lease_fds=(lock.fileno(), read_fd), cancelled=cancelled)
+            if record is None:
+                raise EngineError(f'{engine} was started outside the shared GPU queue')
+            try:
+                if cancelled.is_set():
+                    raise EngineError('Model request cancelled before inference')
+                yield
+            finally:
+                _stop_owned(config, engine, record)
+        finally:
+            os.close(write_fd)
+            os.close(read_fd)
+        # Closing the file releases the lock only once the daemon's inherited
+        # descriptor also closes. The pipe triggers shutdown on owner death.
+
+
+@contextmanager
+def prepared_model_services(config, *, output=None, keep_running=False):
+    """Prepare non-deferred models; optionally retain them for other chats."""
     output = sys.stderr if output is None else output
     owned = []
     services = {}
     try:
-        for engine in enabled_engines(config):
+        for engine in preloaded_engines(config):
             status, record = _ready_service(config, engine, output)
             services[engine] = status
             if record:
                 owned.append((engine, record))
+        if keep_running:
+            owned.clear()
         yield services
     finally:
         original = sys.exc_info()[1]

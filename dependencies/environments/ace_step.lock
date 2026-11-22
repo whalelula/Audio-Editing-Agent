@@ -117,9 +117,9 @@ tokenizers==0.22.2
 toml==0.10.2
 tomlkit==0.13.3
 torch==2.10.0+cu128
-torchao==0.16.0
+torchao==0.16.0+cu128
 torchaudio==2.10.0+cu128
-torchcodec==0.10.0
+torchcodec==0.10.0+cu128
 torchmetrics==1.8.2
 torchvision==0.25.0+cu128
 tqdm==4.67.1

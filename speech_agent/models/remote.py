@@ -77,7 +77,7 @@ class RemoteWorker:
         self._active = None
         self._epoch = 0
 
-    def request(self, payload):
+    def request(self, payload, *, cancelled=None):
         with self._lock:
             epoch = self._epoch
         with self._serial:
@@ -88,7 +88,7 @@ class RemoteWorker:
             completed = False
             try:
                 with self._lock:
-                    if epoch != self._epoch:
+                    if epoch != self._epoch or (cancelled is not None and cancelled.is_set()):
                         raise EngineError('Engine request cancelled while queued')
                     self._active = (url, token, rid)
                     http_call(url, token, 'POST', '/requests', {
