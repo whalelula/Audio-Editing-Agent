@@ -24,5 +24,16 @@
   },
   "dsp_envelope": {
     "description": "Measure RMS envelope, time to peak and censored decay for an audio range. Optional candidate_times are source seconds; measurements are not physical attack time or RT60."
+  },
+  "YuE2-match-crop-tool": {
+    "description": "Automatically attempted after every YuE2-edit-tool run bound to original audio, with equal durations at the generated sample rate returning not_needed without running DTW; unequal-duration outputs, including semantically truncated ones, proceed to matching. Direct calls remain available for explicit re-analysis with adjusted parameters. Match the complete original to a continuous generated subsequence using CENS + subsequence DTW. Extend or trim its boundaries according to pitch-class similarity to create a NEW immutable sample with the original duration. The crop uses existing generated samples at their original rate; a generation shorter than the original returns no_match. Accepts only direct YuE2-edit-tool outputs with original-audio provenance; never use for YuE2-generate-tool, other models, generic trimming or timbre matching. Original and generated assets and Playlist are unchanged. status=matched returns sample_id, original-generated start/end frames, diagnostics and registered playback bounds for the new sample. status=no_match creates no cropped asset: retain original generation and review/report the reason. Warnings, low cost and ambiguity are not perceptual acceptance. Review and compare the returned cropped sample before adoption; use playing_update/playing_add with its new sample_id.",
+    "parameter_descriptions": {
+      "/properties/sample_id": "Direct YuE2-edit-tool output ID from a completed source-conditioned edit or rearrangement.",
+      "/properties/reference_sample_id": "Optional bound original-audio ID, inferred from YuE2-edit-tool provenance; an unrelated reference is rejected.",
+      "/properties/min_duration_ratio": "Minimum initial matched span / original duration, default 0.8. Must not exceed max_duration_ratio.",
+      "/properties/max_duration_ratio": "Maximum initial matched span / original duration, default 1.25. The returned crop still has the original duration.",
+      "/properties/max_mean_cost": "Maximum mean active-frame cosine distance for accepting a candidate, default 0.4. An uncalibrated heuristic, not a probability.",
+      "/properties/ambiguity_margin": "Warn when another non-overlapping candidate has similar mean cost; default 0.02."
+    }
   }
 }

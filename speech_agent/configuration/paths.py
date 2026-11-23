@@ -10,7 +10,7 @@ V1 = Path(__file__).resolve().parents[2]
 PATH_FIELDS = {'python','config','checkpoint','qwen_path','t5_path',
                'judge_checkpoint','span_checkpoint','clap_checkpoint','hf_cache','api_key_file','runtime_dir',
                'checkpoint_root','worker_log','state_dir','sessions_dir','pe_config',
-               'system_file','tools_file','persona_file'}
+               'system_file','tools_file','persona_file','model_path','vae_path','base_model_path'}
 
 
 class _ConfigPath(str):

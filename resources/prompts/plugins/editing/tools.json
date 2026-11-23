@@ -34,5 +34,22 @@
       "/properties/source_lyrics": "Original lyrics when relevant; only for flow_edit. Target lyrics belong in lyrics.",
       "/properties/flow_conditioning": "Only flow_edit; defaults to cover. All choices still require source audio and operate on the whole source."
     }
+  },
+  "YuE2-edit-tool": {
+    "description": "Transform, cover, reharmonize, or adapt an existing music AudioSample via score-conditioned YuE2 whole-song regeneration (48 kHz stereo). Uses a supplied or auto-transcribed SheetSage2 native ABC score (Vocal/Ins melodies and optional chords) rather than raw-waveform inpainting, so timbre, singing, and unedited bars may vary. Also runs omni_transcribe on sample_id to transcribe the source lyrics and returns both transcription_lyrics and transcription_abc. Not sample-exact DSP, spoken-speech editing, or waveform inpainting. Dedicated prompt enhancement runs internally to prepare [Tags] style, sectioned [Lyrics] (or [Instrumental]), and CoT mode without altering supplied ABC. After generation, YuE2-match-crop-tool runs automatically against sample_id to align duration via CENS subsequence DTW when lengths differ; inspect matching and duration_preparation before placement. Does not change playback.",
+    "parameter_descriptions": {
+      "/properties/sample_id": "Required existing music AudioSample ID to cover, reharmonize, or edit.",
+      "/properties/instruction": "Required editing intent: target style/genre/instrumentation cover, reharmonization, lyric adaptation, or vocal-to-instrumental arrangement.",
+      "/properties/style": "Optional explicit target YuE2 [Tags] style descriptors; PE merges with instruction and source_description.",
+      "/properties/lyrics": "Optional target sectioned lyrics or [Instrumental]; preserved verbatim unless instruction requests lyric changes.",
+      "/properties/instrumental": "True for instrumental cover/arrangement without vocals; false for sung vocals.",
+      "/properties/cot": "Score-conditioning mode: 'melody' (chord-free melody cover, free harmony/style adaptation) or 'full' (conditions on melody + chord symbols for reharmonization or lyric edits).",
+      "/properties/abc": "Optional reviewed or edited native ABC score. Omit to use transcription_id's score or auto-transcribe sample_id with SheetSage2.",
+      "/properties/transcription_id": "Optional omni_music_transcribe_abc observation ID bound to sample_id; inferred when abc matches or auto-transcribed when both are omitted.",
+      "/properties/source_description": "Optional factual description of the source recording (e.g. from omni_listen) to guide preservation of unrelated traits.",
+      "/properties/cfg_scale": "Optional classifier-free guidance scale in [0, 20].",
+      "/properties/semantic_temperature": "Optional semantic token sampling temperature in [0, 5] (project default 0.1).",
+      "/properties/seed": "Optional random seed in [0, 2^63)."
+    }
   }
 }

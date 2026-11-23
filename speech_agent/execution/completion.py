@@ -27,6 +27,8 @@ class TaskCompletion:
         render=self._render(render_id) if render_id is not None else None
         if render is not None and render['playlist']!=self.project.state['playlist']:
             raise ValueError('Cannot finalize stale render; render the current playlist')
+        from speech_agent.execution.duration import DurationPreparation
+        DurationPreparation(self.project, self.context).validate_playlist(self.project.state['playlist'])
         reviews=[r for r in self.context.state['reviews']
                  if render_id is not None and r.get('render_id')==render_id
                  and r.get('turn_id')==self.context.state.get('turn_id')]

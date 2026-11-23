@@ -58,7 +58,7 @@ class MusicLens:
             raise ValueError('Music operation was cancelled')
         identity = next(iter(region.identity.values()))
         self.service.context.consume_engine_call(engine, identity,
-            self.service.config.get('limits', {}).get('max_engine_calls', 6))
+            self.service.config.get('limits', {}).get('max_engine_calls'))
         directory = self.project.root / 'work' / new_id(engine)
         directory.mkdir()
         return directory

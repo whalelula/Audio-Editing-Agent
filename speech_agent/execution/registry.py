@@ -339,11 +339,62 @@ _DEFINITIONS.extend([
     _tool('dsp_envelope', 'dsp', {**_SOURCE, 'candidate_times': {
         'type': 'array', 'items': {'type': 'number', 'minimum': 0}, 'uniqueItems': True, 'maxItems': 500}}),
 ])
+_DEFINITIONS.extend([
+    _tool('YuE2-generate-tool', 'generation', {
+        'instruction': {'type': 'string', 'minLength': 1},
+        'style': {'type': 'string', 'minLength': 1},
+        'lyrics': {'type': 'string', 'minLength': 1},
+        'instrumental': {'type': 'boolean'},
+        'cot': {'type': 'string', 'enum': ['full', 'melody', 'off']},
+        'abc': {'type': 'string', 'minLength': 1},
+        'cfg_scale': {'type': 'number', 'minimum': 0, 'maximum': 20},
+        'semantic_temperature': {'type': 'number', 'minimum': 0, 'maximum': 5},
+        'seed': {'type': 'integer', 'minimum': 0, 'maximum': 2**63 - 1},
+    }, ['instruction'], model='yue2'),
+    _tool('YuE2-edit-tool', 'editing', {
+        'sample_id': {'type': 'string', 'minLength': 1},
+        'instruction': {'type': 'string', 'minLength': 1},
+        'style': {'type': 'string', 'minLength': 1},
+        'lyrics': {'type': 'string', 'minLength': 1},
+        'instrumental': {'type': 'boolean'},
+        'cot': {'type': 'string', 'enum': ['full', 'melody']},
+        'abc': {'type': 'string', 'minLength': 1},
+        'transcription_id': {'type': 'string', 'minLength': 1},
+        'source_description': {'type': 'string', 'minLength': 1},
+        'cfg_scale': {'type': 'number', 'minimum': 0, 'maximum': 20},
+        'semantic_temperature': {'type': 'number', 'minimum': 0, 'maximum': 5},
+        'seed': {'type': 'integer', 'minimum': 0, 'maximum': 2**63 - 1},
+    }, ['sample_id', 'instruction'], model='yue2'),
+    _tool('omni_music_transcribe_abc', 'omni-lens', {
+        **_SOURCE,
+        'melody_only': {'type': 'boolean'},
+        'preset': {'type': 'string', 'enum': ['default', 'paper']},
+        'max_seconds': {'type': 'number', 'exclusiveMinimum': 0},
+    }, model='sheetsage2'),
+    _tool('YuE2-match-crop-tool', 'dsp', {
+        'sample_id': {'type': 'string', 'minLength': 1},
+        'reference_sample_id': {'type': 'string', 'minLength': 1},
+        'min_duration_ratio': {'type': 'number', 'minimum': 0.5, 'maximum': 2},
+        'max_duration_ratio': {'type': 'number', 'minimum': 0.5, 'maximum': 2},
+        'max_mean_cost': {'type': 'number', 'exclusiveMinimum': 0, 'maximum': 1},
+        'ambiguity_margin': {'type': 'number', 'minimum': 0, 'maximum': 1},
+    }, ['sample_id']),
+])
 for _definition in _DEFINITIONS:
-    if _definition['name'] in {'omni_music_transcribe', 'omni_music_analyze',
+    if _definition['name'] in {'omni_music_transcribe', 'omni_music_transcribe_abc', 'omni_music_analyze',
                                'dsp_transients', 'dsp_envelope'}:
         _definition['input_schema']['allOf'] = [{'oneOf': [
             {'required': ['sample_id']}, {'required': ['render_id']}]}]
+
+_HANDLER_OVERRIDES = {
+    'YuE2-generate-tool': '_yue2_generate',
+    'YuE2-edit-tool': '_yue2_edit',
+    'omni_music_transcribe_abc': '_sheetsage2_transcribe',
+    'YuE2-match-crop-tool': '_yue2_match_crop',
+}
+for _definition in _DEFINITIONS:
+    if _definition['name'] in _HANDLER_OVERRIDES:
+        _definition['handler'] = _HANDLER_OVERRIDES[_definition['name']]
 
 TOOLS = {item['name']: ToolSpec(item['name'], item['plugin'], item['input_schema'],
                                      item['handler'], item['model']) for item in _DEFINITIONS}

@@ -299,6 +299,41 @@ class EngineManager:
             'instruction':instruction,'output_dir':output,'operation':operation,'seed':seed,**arguments,
         })
 
+    def yue2_generate(self, instruction: str, output_dir: str, *,
+                      operation='generate', style=None, lyrics=None, cot=None,
+                      abc=None, instrumental=None, source_description=None,
+                      cfg_scale=None, semantic_temperature=None,
+                      auto_transcribed_abc=False, seed=831001) -> dict:
+        from speech_agent.models.yue2.contracts import validate_pe_input
+        parameters = validate_pe_input(
+            instruction, operation=operation, style=style, lyrics=lyrics,
+            cot=cot, abc=abc, instrumental=instrumental,
+            source_description=source_description, cfg_scale=cfg_scale,
+            seed=seed, semantic_temperature=semantic_temperature)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        payload = {k: v for k, v in parameters.items() if v is not None}
+        if auto_transcribed_abc:
+            payload['auto_transcribed_abc'] = True
+        return self._request('yue2', {
+            'op': 'generate', 'output_dir': str(output), **payload,
+        })
+
+    def sheetsage2_transcribe(self, source_path: str, output_dir: str, *,
+                              melody_only=False, preset='default', max_seconds=None) -> dict:
+        from speech_agent.models.sheetsage2.contracts import validate_request
+        parameters = validate_request(
+            melody_only=melody_only, preset=preset, max_seconds=max_seconds)
+        source = Path(source_path).expanduser().resolve()
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        output = Path(output_dir).expanduser().resolve()
+        output.mkdir(parents=True, exist_ok=True)
+        return self._request('sheetsage2', {
+            'op': 'transcribe', 'source_path': str(source),
+            'output_dir': str(output), **parameters,
+        })
+
     def music_transcribe(self, source_path: str, output_dir: str,
                          instruments: list[str] | None = None) -> dict:
         """Analyze a materialized <=30s excerpt; all returned times are local."""

@@ -24,5 +24,17 @@
   },
   "omni_music_analyze": {
     "description": "Ask MOSS-Music a neutral factual musical question about audio A and optional B, each independently at most 30 seconds. Do not supply expected counts, changes or a desired conclusion. Native A/B order is retained; disclose partial generation, coverage, provenance and disagreement with other evidence. Answer timestamps remain local to each excerpt: use its source offset once. Never a quality verdict."
+  },
+  "omni_music_transcribe_abc": {
+    "description": "Transcribe music audio into a native ABC lead sheet (Vocal and Ins melody voices, quoted chord symbols, meter, key, and tempo) and timing metadata using SheetSage2 (built on MERT-v2-FullSong). Supply exactly one sample_id or render_id; optional start_seconds/end_seconds select a source-second interval. Set melody_only=true to omit chord symbols for flexible style covers. Returned ABC, chords, tempo, and bar boundaries are model estimates (and exporter diagnostics record any leading/trailing measure padding), not exact acoustic ground truth. Registers a reusable lead_sheet_transcription observation (transcription_id) for inspection, manual ABC editing, or conditioning YuE2-edit-tool.",
+    "parameter_descriptions": {
+      "/properties/sample_id": "AudioSample ID to transcribe (mutually exclusive with render_id).",
+      "/properties/render_id": "Render ID to transcribe (mutually exclusive with sample_id).",
+      "/properties/start_seconds": "Optional interval start in source seconds.",
+      "/properties/end_seconds": "Optional interval exclusive end in source seconds.",
+      "/properties/melody_only": "If true, retain Vocal and Ins melodies while omitting chord symbols from ABC (useful for style covers with cot='melody').",
+      "/properties/preset": "Inference windowing preset: 'default' (200s overlap, 100s lookahead) or 'paper' (100s overlap, 0s lookahead).",
+      "/properties/max_seconds": "Optional cap in seconds from the start of the selected audio."
+    }
   }
 }

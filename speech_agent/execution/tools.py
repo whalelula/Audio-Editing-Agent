@@ -11,6 +11,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, ValidationError
 
 from speech_agent.audio import Project
+from speech_agent.audio.types import duration_covers_frames
 from speech_agent.audio.storage import new_id
 from speech_agent.execution import TurnContext
 from speech_agent.models.errors import redact_secrets
@@ -44,6 +45,11 @@ class ToolExecutor:
         self.beat_perception = None
         from speech_agent.perception.omni_lens import OmniLens
         self.omni=OmniLens(self)
+
+    @cached_property
+    def durations(self):
+        from speech_agent.execution.duration import DurationPreparation
+        return DurationPreparation(self.project, self.context)
 
     @property
     def completion(self):
@@ -88,7 +94,7 @@ class ToolExecutor:
             run=self.context.state
             if run.get('stopped') and name not in {'playing_inspect'}:
                 raise ValueError('Workflow is stopped; no further operations are allowed')
-            self.context.consume_tool_call(self.config.get('limits',{}).get('max_tool_calls',60))
+            self.context.consume_tool_call(self.config.get('limits',{}).get('max_tool_calls'))
             started=time.monotonic()
             self.context.save('tool_started',{'name':name,'arguments':arguments})
             try:
@@ -123,10 +129,14 @@ class ToolExecutor:
         properties=properties or {}
         if 'source_id' in properties:
             raise ValueError('Use sample_id when adding a clip')
+        properties = self.durations.playback_properties(sample_id, properties)
         clip=self.project.add_clip(sample_id,**properties)
         return self.project._clip_record(clip)|{'duration':clip.duration}
 
     def _playing_update(self,clip_id,properties):
+        current = self.project.state['playlist']['clips'][clip_id]
+        sample_id = properties.get('source_id', current['source_id'])
+        properties = self.durations.playback_properties(sample_id, properties)
         clip=self.project.update_clip(clip_id,**properties)
         return self.project._clip_record(clip)|{'duration':clip.duration}
 
@@ -135,6 +145,9 @@ class ToolExecutor:
         return {'removed_clip_id':clip_id}
 
     def _playing_replace(self,clip_id,source_ids):
+        current = self.project.state['playlist']['clips'][clip_id]
+        for sample_id in source_ids:
+            self.durations.playback_properties(sample_id, current)
         clips=self.project.replace_clip(clip_id,source_ids)
         return {'clips':[self.project._clip_record(c)|{'duration':c.duration} for c in clips]}
 
@@ -168,7 +181,7 @@ class ToolExecutor:
 
     def _engine_start(self,engine,sample_id=None):
         sample=self.project.sample(sample_id) if sample_id else None
-        self.context.consume_engine_call(engine, sample_id, self.config.get('limits',{}).get('max_engine_calls',6))
+        self.context.consume_engine_call(engine, sample_id, self.config.get('limits',{}).get('max_engine_calls'))
         directory=self.project.root/'work'/new_id(engine)
         directory.mkdir()
         return sample,directory
@@ -192,7 +205,7 @@ class ToolExecutor:
         parameters.update(pe.get('prepared_params',pe.get('conditions',{})))
         for key in ('target_duration','nfe','cfg_strength','steps','shift','guidance_scale',
                     'prompt','caption','lyrics','strength','regions','start','end',
-                    'track_name','track_classes','flow_conditioning'):
+                    'track_name','track_classes','flow_conditioning','style','cot','cfg_scale'):
             if metadata.get(key) is not None:
                 parameters[key]=metadata[key]
         # AuK calls its prepared model prompt "instruction"; preserve the request separately.
@@ -296,6 +309,196 @@ class ToolExecutor:
         return self._record_model(tool,operation,output,parameters,metadata,
                                   sample_id=sample_id,reference_sample_id=reference_sample_id)
 
+    def _yue2_match_crop(self, sample_id, reference_sample_id=None, **options):
+        from speech_agent.execution.yue2_match import match_crop
+        return match_crop(self, sample_id, reference_sample_id, **options)
+
+    def _yue2_generate(self, instruction, style=None, lyrics=None, instrumental=None,
+                       cot=None, abc=None, cfg_scale=None,
+                       semantic_temperature=None, seed=831001):
+        from speech_agent.models.yue2.contracts import validate_pe_input
+        from speech_agent.models.score_timing import abc_timing
+        validate_pe_input(
+            instruction, operation='generate', style=style, lyrics=lyrics,
+            cot=cot, abc=abc, instrumental=instrumental,
+            cfg_scale=cfg_scale, seed=seed, semantic_temperature=semantic_temperature)
+        _, directory = self._engine_start('yue2')
+        result = self.engines.yue2_generate(
+            instruction, str(directory), operation='generate',
+            style=style, lyrics=lyrics, cot=cot, abc=abc,
+            instrumental=instrumental, cfg_scale=cfg_scale,
+            semantic_temperature=semantic_temperature, seed=seed)
+        output = self.project.import_asset(result['audio_path'])
+        score = result.get('score_path')
+        output_abc = Path(score).read_text(encoding='utf-8') if score and Path(score).is_file() else None
+        effective_abc = output_abc if output_abc is not None else abc
+        metadata = dict(result.get('metadata', {}))
+        recorded = self._record_model(
+            'YuE2-generate-tool', 'generate', output,
+            {'instruction': instruction, 'style': style, 'lyrics': lyrics,
+             'instrumental': instrumental, 'cot': cot, 'abc': abc,
+             'cfg_scale': cfg_scale, 'semantic_temperature': semantic_temperature,
+             'seed': seed},
+            metadata)
+        if effective_abc:
+            recorded['abc'] = effective_abc
+            recorded['score_timing'] = metadata.get('score_timing') or abc_timing(effective_abc)
+        if metadata.get('pe'):
+            recorded['style'] = metadata.get('style')
+            recorded['cot'] = metadata.get('cot')
+        return recorded
+
+    def _yue2_edit(self, sample_id, instruction, style=None, lyrics=None,
+                   instrumental=None, cot=None, abc=None, transcription_id=None,
+                   source_description=None, cfg_scale=None,
+                   semantic_temperature=None, seed=831001):
+        from speech_agent.models.yue2.contracts import validate_pe_input
+        from speech_agent.models.score_timing import generation_timing, transcription_timing
+        source = self.project.sample(sample_id)
+        abc_supplied = abc is not None
+        validate_pe_input(
+            instruction, operation='edit', style=style, lyrics=lyrics,
+            cot=cot, abc=abc, instrumental=instrumental,
+            source_description=source_description,
+            cfg_scale=cfg_scale, seed=seed, semantic_temperature=semantic_temperature)
+        records = [row for row in self.context.available_observations()
+                   if row.get('kind') == 'lead_sheet_transcription']
+        transcription = None
+        auto_transcribed_abc = False
+        if transcription_id is not None:
+            transcription = next((row for row in records if row['observation_id'] == transcription_id), None)
+            if transcription is None:
+                raise ValueError('Unknown SheetSage2 transcription_id')
+            if transcription.get('sample_id') != sample_id:
+                raise ValueError('transcription_id must belong to the supplied sample_id')
+            if abc is None:
+                abc = transcription.get('abc')
+                if not abc:
+                    raise ValueError('SheetSage2 observation contains no ABC score')
+                auto_transcribed_abc = True
+        elif abc is not None:
+            matches = [row for row in records
+                       if row.get('sample_id') == sample_id and row.get('abc', '').strip() == abc.strip()]
+            if len(matches) > 1:
+                raise ValueError('Ambiguous SheetSage2 ABC; supply transcription_id')
+            transcription = matches[0] if matches else None
+        else:
+            from speech_agent.models.registry import enabled_engines
+            if 'sheetsage2' not in enabled_engines(self.config):
+                raise ValueError('YuE2-edit-tool without abc/transcription_id requires sheetsage2 enabled in model_services')
+            transcription = self._sheetsage2_transcribe(
+                sample_id=sample_id, melody_only=(cot == 'melody'))
+            abc = transcription['abc']
+            auto_transcribed_abc = True
+
+        if transcription is not None and not transcription.get('timing'):
+            transcription['timing'] = transcription_timing(
+                transcription['abc'],
+                {'duration_seconds': transcription.get('coverage_seconds')},
+                source_duration=source.duration)
+
+        transcription_lyrics = self.omni.transcribe(sample_id=sample_id)['transcript']
+
+        _, directory = self._engine_start('yue2', sample_id)
+        result = self.engines.yue2_generate(
+            instruction, str(directory), operation='edit',
+            style=style, lyrics=lyrics, cot=cot, abc=abc,
+            instrumental=instrumental, source_description=source_description,
+            cfg_scale=cfg_scale, semantic_temperature=semantic_temperature,
+            auto_transcribed_abc=auto_transcribed_abc, seed=seed)
+        output = self.project.import_asset(result['audio_path'])
+        score = result.get('score_path')
+        output_abc = Path(score).read_text(encoding='utf-8') if score and Path(score).is_file() else None
+        metadata = dict(result.get('metadata', {}))
+        effective_input_abc = metadata.get('input_abc') or abc
+        effective_abc = output_abc if output_abc is not None else effective_input_abc
+        metadata['duration_context'] = generation_timing(
+            effective_input_abc, output.duration, transcription, output_abc=output_abc)
+        recorded = self._record_model(
+            'YuE2-edit-tool', 'edit', output,
+            {'instruction': instruction, 'style': style, 'lyrics': lyrics,
+             'instrumental': instrumental, 'cot': cot, 'abc': effective_input_abc,
+             'transcription_id': transcription['observation_id'] if transcription else None,
+             'source_description': source_description,
+             'cfg_scale': cfg_scale, 'semantic_temperature': semantic_temperature,
+             'seed': seed},
+            metadata, sample_id=sample_id)
+        if effective_abc:
+            recorded['abc'] = effective_abc
+        recorded['input_abc'] = effective_input_abc
+        recorded['transcription_abc'] = transcription['abc'] if transcription else None
+        recorded['transcription_lyrics'] = transcription_lyrics
+        recorded['duration_context'] = metadata['duration_context']
+        evidence = dict(observation_id=new_id('observation'), kind='music_generation_timing',
+                        sample_id=output.sample_id, duration_context=recorded['duration_context'])
+        self.context.record_observation(evidence)
+        recorded['observation_id'] = evidence['observation_id']
+        recorded['generated_sample_id'] = output.sample_id
+        recorded['duration_preparation'] = None
+        self.context.save('yue2_matching_started', {'sample_id': output.sample_id})
+        try:
+            matching = self._yue2_match_crop(output.sample_id)
+        except Exception as exc:
+            self.dsp_process.check_cancelled()
+            matching = dict(status='error', input_sample_id=output.sample_id,
+                            reference_sample_id=sample_id,
+                            reason=self.safe_error(exc), crop_applied=False)
+        matching.setdefault('attempted', True)
+        recorded['matching'] = matching
+        if matching.get('crop_applied'):
+            recorded['sample_id'] = matching['sample_id']
+            recorded['duration'] = matching['duration']
+            recorded['duration_preparation'] = matching['duration_preparation']
+        self.context.record_observation(dict(
+            observation_id=new_id('observation'),
+            kind='yue2_matching', sample_id=recorded['sample_id'],
+            generated_sample_id=output.sample_id, matching=copy.deepcopy(matching)))
+        self.context.save('yue2_matching_finished', matching)
+        return recorded
+
+    def _sheetsage2_transcribe(self, sample_id=None, render_id=None,
+                               start_seconds=None, end_seconds=None,
+                               melody_only=False, preset='default', max_seconds=None):
+        region = self.omni._region(sample_id=sample_id, render_id=render_id,
+                                   start_seconds=start_seconds, end_seconds=end_seconds)
+        identity_id = next(iter(region.identity.values()))
+        _, directory = self._engine_start('sheetsage2', identity_id)
+        with region.materialize() as path:
+            result = self.engines.sheetsage2_transcribe(
+                path, str(directory), melody_only=melody_only,
+                preset=preset, max_seconds=max_seconds)
+        metadata = result.get('metadata', {})
+        timing = metadata.get('timing')
+        if timing is None:
+            from speech_agent.models.score_timing import transcription_timing
+            timing = transcription_timing(
+                result['abc'], metadata,
+                source_duration=region.duration, artifact_dir=metadata.get('artifact_dir'))
+        record = {
+            'observation_id': new_id('observation'),
+            'kind': 'lead_sheet_transcription',
+            **region.identity,
+            'observed': region.observed,
+            'abc': result['abc'],
+            'melody_only': melody_only,
+            'preset': preset,
+            'parameters': {'melody_only': melody_only, 'preset': preset, 'max_seconds': max_seconds},
+            'completion_status': ('complete' if duration_covers_frames(
+                metadata.get('duration_seconds'),
+                region.end - region.start,
+                region.sample_rate) else 'partial'),
+            'coverage_seconds': metadata.get('duration_seconds'),
+            'warnings': metadata.get('warnings', []),
+            'timing': timing,
+            'model': {
+                key: metadata[key] for key in
+                ('engine', 'source_commit', 'model_revision', 'base_revision')
+                if metadata.get(key) is not None
+            },
+        }
+        self.context.record_observation(record)
+        return copy.deepcopy(record)
+
     def _omni_listen(self,**arguments):
         return self.omni.listen(**arguments)
 
@@ -360,6 +563,7 @@ class ToolExecutor:
         return self.music.features('envelope', **arguments)
 
     def _mixing_render(self):
+        self.durations.validate_playlist(self.project.state['playlist'])
         for previous in reversed(self.context.state['renders']):
             if previous['playlist']==self.project.state['playlist']:
                 return previous

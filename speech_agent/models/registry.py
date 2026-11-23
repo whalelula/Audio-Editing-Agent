@@ -16,6 +16,7 @@ class InstallationSpec:
     imports: tuple[str, ...] = ()
     devices: tuple[str, ...] = ('device',)
     source_paths: tuple[str, ...] = ('src', '.')
+    module_origin: str = 'source'
 
 
 @dataclass(frozen=True)
@@ -343,5 +344,101 @@ register_model(ModelSpec(
     provenance='speech_agent.models.moss_music.checks:weight_provenance',
     validation=ValidationSpec('speech_agent.models.moss_music.validation:validate',requires_audio=True),
     installed_defaults={'checkpoint':'moss_music/checkpoints'},
+    enabled_by_default=False,
+))
+
+
+register_model(ModelSpec(
+    name='yue2',
+    runtime='speech_agent.models.yue2.runtime:YuE2Runtime',
+    operation='generate',
+    port=18009,
+    arguments=frozenset({
+        'instruction', 'style', 'lyrics', 'cot', 'abc', 'instrumental',
+        'operation', 'source_description', 'cfg_scale', 'semantic_temperature',
+        'auto_transcribed_abc',
+    }),
+    field_types={
+        'backend': 'text', 'device': 'text', 'dtype': 'text',
+        'memory_budget_gib': 'number', 'model_path': 'text', 'offline': 'bool',
+        'offload_ar': 'bool', 'pe_config': 'nullable_text', 'python': 'nullable_text',
+        'quantization': 'text', 'service_url': 'text', 'source_revision': 'text',
+        'timeout': 'number', 'vae_path': 'text', 'verify_hashes': 'bool',
+        'worker_log': 'nullable_text',
+    },
+    defaults={
+        'service_url': 'http://127.0.0.1:18009',
+        'model_path': '../../models/YuE2-3B',
+        'vae_path': '../../models/YuE2-Vae',
+        'device': 'cuda:0',
+        'dtype': 'bf16',
+        'memory_budget_gib': 24,
+        'backend': 'torch',
+        'quantization': 'none',
+        'offload_ar': False,
+        'verify_hashes': True,
+        'timeout': 3600,
+        'offline': True,
+        'pe_config': '../resources/prompts/yue2_pe.json',
+        'source_revision': '1647252d68b70cbead046ffd3f7caf036dde47ee',
+    },
+    installation=InstallationSpec(
+        source='yue2', python='yue2',
+        packages='dependencies/environments/yue2.lock',
+        conda='dependencies/environments/stable_audio.conda.lock',
+        module='yue2',
+        imports=('from yue2 import YuE2Pipeline',),
+        devices=('device',),
+        source_paths=('src', '.'),
+    ),
+    prompt_enhancement=True,
+    validate='speech_agent.models.yue2.checks:validate_config',
+    assets='speech_agent.models.yue2.checks:asset_checks',
+    provenance='speech_agent.models.yue2.checks:weight_provenance',
+    validation=ValidationSpec('speech_agent.models.yue2.validation:validate'),
+    enabled_by_default=False,
+))
+
+register_model(ModelSpec(
+    name='sheetsage2',
+    runtime='speech_agent.models.sheetsage2.runtime:SheetSage2Runtime',
+    operation='transcribe',
+    port=18010,
+    arguments=frozenset({'melody_only', 'preset', 'max_seconds'}),
+    field_types={
+        'base_model_path': 'text', 'checkpoint': 'text', 'device': 'text',
+        'dtype': 'text', 'ffmpeg': 'text', 'mert_revision': 'text',
+        'offline': 'bool', 'python': 'nullable_text', 'service_url': 'text',
+        'source_revision': 'text', 'timeout': 'number', 'weight_revision': 'text',
+        'worker_log': 'nullable_text',
+    },
+    defaults={
+        'service_url': 'http://127.0.0.1:18010',
+        'checkpoint': '../../models/SheetSage2',
+        'base_model_path': '../../models/MERT-v2-FullSong',
+        'device': 'cuda:0',
+        'dtype': 'bf16',
+        'ffmpeg': 'ffmpeg',
+        'timeout': 3600,
+        'offline': True,
+        'source_revision': '1647252d68b70cbead046ffd3f7caf036dde47ee',
+        'weight_revision': 'b83c3d79a6d98bcffaf8f9ed112c90aa887887bc',
+        'mert_revision': 'd8ba1c745e733b3908ce6ad16ebeb17ac7600a42',
+    },
+    installation=InstallationSpec(
+        source='sheetsage2', python='sheetsage2',
+        packages='dependencies/environments/sheetsage2.lock',
+        conda='dependencies/environments/sheetsage2.conda.lock',
+        module='transformers',
+        module_origin='environment',
+        imports=('from transformers import AutoModel',
+                 'import mir_eval', 'import pretty_midi', 'import soundfile'),
+        devices=('device',),
+    ),
+    validate='speech_agent.models.sheetsage2.checks:validate_config',
+    assets='speech_agent.models.sheetsage2.checks:asset_checks',
+    provenance='speech_agent.models.sheetsage2.checks:weight_provenance',
+    validation=ValidationSpec(
+        'speech_agent.models.sheetsage2.validation:validate', requires_audio=True),
     enabled_by_default=False,
 ))

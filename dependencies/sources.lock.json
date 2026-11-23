@@ -37,6 +37,14 @@
     "moss_music_reference": {
       "repository": "https://github.com/OpenMOSS/MOSS-Music.git",
       "commit": "ad107c7ddaa06de168a0dfbc18d3e1e6a40c0e5e"
+    },
+    "yue2": {
+      "repository": "https://github.com/multimodal-art-projection/YuE.git",
+      "commit": "1647252d68b70cbead046ffd3f7caf036dde47ee"
+    },
+    "sheetsage2": {
+      "repository": "https://github.com/multimodal-art-projection/YuE.git",
+      "commit": "1647252d68b70cbead046ffd3f7caf036dde47ee"
     }
   },
   "node": {
@@ -55,7 +63,9 @@
     "stable_audio": "3.11.16",
     "ace_step": "3.11.16",
     "muscriptor": "3.10.21",
-    "moss_music": "3.12.15"
+    "moss_music": "3.12.15",
+    "yue2": "3.11.16",
+    "sheetsage2": "3.10.21"
   },
   "weights": {
     "ace_step": {
@@ -80,6 +90,26 @@
     "moss_music": {
       "repository": "OpenMOSS-Team/MOSS-Music-8B-Instruct",
       "revision": "fce7f8304e96cc2d3398b8106456cbb2ecec3139"
+    },
+    "yue2": {
+      "model": {
+        "repository": "m-a-p/YuE2-3B",
+        "revision": "8f24312f187763b9854adeec87e437e2b03bbff1"
+      },
+      "vae": {
+        "repository": "m-a-p/YuE2-Vae",
+        "revision": "152733a19ad43aa67e367f9b5503ef8075bb5126"
+      }
+    },
+    "sheetsage2": {
+      "model": {
+        "repository": "m-a-p/SheetSage2",
+        "revision": "b83c3d79a6d98bcffaf8f9ed112c90aa887887bc"
+      },
+      "base": {
+        "repository": "m-a-p/MERT-v2-FullSong",
+        "revision": "d8ba1c745e733b3908ce6ad16ebeb17ac7600a42"
+      }
     }
   },
   "dsh_build": {

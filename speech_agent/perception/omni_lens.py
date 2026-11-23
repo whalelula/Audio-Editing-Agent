@@ -131,6 +131,9 @@ class OmniLens:
                reference_start_seconds=None, reference_end_seconds=None):
         if not criteria.strip():
             raise ValueError('Review requires nonempty criteria')
+        preparation = self.service.durations.for_sample(sample_id) if sample_id is not None else None
+        if preparation and start_seconds is None and end_seconds is None:
+            start_seconds, end_seconds = preparation['source_offset'], preparation['source_end']
         region = self._region(sample_id, render_id, start_seconds, end_seconds)
         reference = self._reference(reference_sample_id, reference_render_id,
                                     reference_start_seconds, reference_end_seconds)
@@ -147,6 +150,8 @@ class OmniLens:
             'criteria': criteria, 'review_id': new_id('review'),
             'turn_id': self.service.context.state.get('turn_id'),
         }
+        if preparation:
+            record['duration_preparation'] = preparation
         self.service.context.record_review(record)
         return copy.deepcopy(record)
 

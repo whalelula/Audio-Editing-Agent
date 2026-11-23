@@ -30,6 +30,7 @@ NUMBER_FIELDS = {'threshold_ratio', 'retain_ratio', 'timeout', 'timeout_seconds'
                  'tool_timeout_seconds', 'window_seconds', 'total_timeout_seconds',
                  'max_request_audio_seconds', 'max_duration_seconds'}
 NULLABLE_PATHS = {'api_key_file', 'runtime_dir', 'worker_log', 'state_dir', 'sessions_dir'}
+NULLABLE_INTS = {'max_tool_calls', 'max_engine_calls'}
 
 
 def configuration_fields():
@@ -86,8 +87,8 @@ def validate_types(config):
             valid = isinstance(value, bool)
             expected = 'a boolean'
         elif key in INT_FIELDS or key == 'max_parallel':
-            valid = isinstance(value, int) and not isinstance(value, bool)
-            expected = 'an integer'
+            valid = (value is None and key in NULLABLE_INTS) or (isinstance(value, int) and not isinstance(value, bool))
+            expected = 'an integer' + (' or null' if key in NULLABLE_INTS else '')
         elif key in NUMBER_FIELDS:
             valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
             expected = 'a finite number'

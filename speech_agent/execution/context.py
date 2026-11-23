@@ -88,7 +88,7 @@ class TurnContext:
 
     def consume_tool_call(self, maximum):
         with self.lock:
-            if self.state['tool_calls'] >= maximum:
+            if maximum is not None and maximum >= 0 and self.state['tool_calls'] >= maximum:
                 raise ValueError('Task tool-call budget exhausted')
             self.state['tool_calls'] += 1
             self.save()
@@ -96,7 +96,7 @@ class TurnContext:
     def consume_engine_call(self, engine, sample_id, maximum):
         with self.lock:
             attempts = self.state['engine_attempts']
-            if sum(attempts.values()) >= maximum:
+            if maximum is not None and maximum >= 0 and sum(attempts.values()) >= maximum:
                 raise ValueError('Engine call budget exhausted')
             key = f'{engine}:{sample_id or "generation"}'
             attempts[key] = attempts.get(key, 0) + 1

@@ -92,9 +92,9 @@ def doctor(config):
     from speech_agent.execution.catalogue import selected_tools, required_engines
     tools = set(selected_tools(config))
     qwen_needed = bool(tools & {'omni_listen', 'omni_transcribe', 'omni_review',
-                               'AuK-edit-tool', 'AuK-generate-tool'})
+                               'AuK-edit-tool', 'AuK-generate-tool', 'YuE2-edit-tool'})
     credential_config = {'dsh': config.get('dsh', {})}
-    if set(required_engines(config)) & {'auk', 'stable_audio', 'ace_step'}:
+    if set(required_engines(config)) & {'auk', 'stable_audio', 'ace_step', 'yue2'}:
         credential_config['deepseek'] = config.get('deepseek', {})
     if qwen_needed:
         credential_config['qwen'] = config.get('qwen', {})

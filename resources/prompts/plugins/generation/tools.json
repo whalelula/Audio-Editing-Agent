@@ -26,5 +26,19 @@
       "/properties/vocal_language": "Language of the sung lyrics.",
       "/properties/reference_sample_id": "Optional style reference, distinct from the edited source."
     }
+  },
+  "YuE2-generate-tool": {
+    "description": "Generate a new 48 kHz stereo song or instrumental music asset via YuE2 symbolic-and-audio modeling (optional ABC CoT planning followed by semantic/acoustic synthesis). Returns a new immutable AudioSample (plus generated score.abc when cot is full or melody) without changing playback. Not spoken-speech TTS or non-musical sound-effect synthesis. Dedicated prompt enhancement runs internally to prepare YuE2 [Tags] style, sectioned [Lyrics] (or [Instrumental]), and CoT mode while preserving explicit user lyrics, constraints, and optional ABC. Symbolic planning and lyrics guide generation without sample-exact timing or exact score/lyric adherence guarantees.",
+    "parameter_descriptions": {
+      "/properties/instruction": "Required natural-language request describing genre, vocal character, language, instrumentation, mood, tempo/BPM, lyrics intent, or instrumental goal.",
+      "/properties/style": "Optional explicit YuE2 [Tags] style descriptors; PE refines and preserves explicit constraints.",
+      "/properties/lyrics": "Optional explicit sectioned lyrics (e.g. [Verse], [Chorus]) or [Instrumental]; preserved verbatim unless instruction asks to write or modify lyrics.",
+      "/properties/instrumental": "True for instrumental music without vocals; false for a sung song. Conflicts with vocal lyrics when true.",
+      "/properties/cot": "Symbolic CoT mode: 'full' (melody + chords), 'melody' (melody only, flexible harmony), or 'off' (direct audio without ABC). Must be 'full' or 'melody' when abc is supplied.",
+      "/properties/abc": "Optional native YuE2 ABC score (Vocal and Ins voices) to condition composition from scratch; requires cot 'full' or 'melody'.",
+      "/properties/cfg_scale": "Optional classifier-free guidance scale in [0, 20] (upstream defaults: 1.0 for full/melody, 1.01 for off).",
+      "/properties/semantic_temperature": "Optional semantic token sampling temperature in [0, 5] (project default 0.1).",
+      "/properties/seed": "Optional random seed in [0, 2^63)."
+    }
   }
 }

@@ -40,11 +40,11 @@ class DSPProcess:
     def close(self):
         self.cancel()
 
-    def run(self, args, *, input: bytes, timeout: float = 300) -> subprocess.CompletedProcess:
+    def run(self, args, *, input: bytes, timeout: float = 300, env=None) -> subprocess.CompletedProcess:
         with self._lock:
             self.check_cancelled()
             child = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, start_new_session=True)
+                                     stderr=subprocess.PIPE, start_new_session=True, env=env)
             self._children.add(child)
         deadline = time.monotonic() + timeout
         payload = input

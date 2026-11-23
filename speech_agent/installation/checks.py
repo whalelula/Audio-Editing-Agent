@@ -2,16 +2,20 @@
 from __future__ import annotations
 import json
 import platform
+import re
 from pathlib import Path
 import subprocess
 import urllib.parse
+from speech_agent.python_environment import isolated_python_environment
 
 V1 = Path(__file__).resolve().parents[2]
 
 def run(args,**kwargs):
+    kwargs.setdefault('env', isolated_python_environment())
     return subprocess.run([str(x) for x in args],check=True,**kwargs)
 
 def output(args,**kwargs):
+    kwargs.setdefault('env', isolated_python_environment())
     return subprocess.check_output([str(x) for x in args],text=True,**kwargs).strip()
 
 def sources_lock(root=None):
@@ -40,7 +44,7 @@ def check_conda(prefix,lock):
 
 def check_packages(python,requirements):
     # JSON returned by the selected interpreter, not the installer's environment.
-    code='import importlib.metadata as m,json,sys; print(json.dumps({d.metadata["Name"].lower().replace("_","-"):{"version":d.version,"direct":json.loads(d.read_text("direct_url.json") or "{}")} for d in m.distributions()}))'
+    code='import importlib.metadata as m,json,re; print(json.dumps({re.sub(r"[-_.]+","-",d.metadata["Name"].lower()):{"version":d.version,"direct":json.loads(d.read_text("direct_url.json") or "{}")} for d in m.distributions()}))'
     versions=json.loads(output([python,'-c',code]))
     missing=[]
     for line in Path(requirements).read_text().splitlines():
@@ -50,7 +54,7 @@ def check_packages(python,requirements):
             name=line.split(' @ ',1)[0];wanted=None
         else:
             name,wanted=line.split('==',1)
-        info=versions.get(name.lower().replace('_','-'),{})
+        info=versions.get(re.sub(r'[-_.]+', '-', name.lower()),{})
         got=info.get('version')
         if got is None or wanted and got!=wanted:missing.append(f'{name}: expected {wanted or "installed"}, got {got}')
         if ' @ ' in line and ' @ git+' not in line and got:
@@ -71,7 +75,7 @@ MOSS_CUDNN_EXCEPTION = ('torch 2.9.1 has requirement nvidia-cudnn-cu12==9.10.2.2
 
 def check_pip_consistency(python, *, allow_moss_cudnn=False):
     """Audit only the experimentally verified official cuDNN override."""
-    result = subprocess.run([str(python),'-m','pip','check'],capture_output=True,text=True)
+    result = subprocess.run([str(python),'-m','pip','check'],capture_output=True,text=True,env=isolated_python_environment())
     rows = result.stdout.strip().splitlines()
     if result.returncode == 0:
         return []

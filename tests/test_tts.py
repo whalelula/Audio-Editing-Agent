@@ -35,8 +35,8 @@ def tts(tmp_path):
 
 
 def test_only_new_editing_tools_are_exposed():
-    assert {t['name'] for t in TOOLS if t['plugin']=='editing'}=={'AuK-edit-tool','StableAudio-edit-tool','ACEStep-edit-tool'}
-    assert {t['name'] for t in TOOLS if t['plugin']=='generation'}=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool'}
+    assert {t['name'] for t in TOOLS if t['plugin']=='editing'}=={'AuK-edit-tool','StableAudio-edit-tool','ACEStep-edit-tool','YuE2-edit-tool'}
+    assert {t['name'] for t in TOOLS if t['plugin']=='generation'}=={'AuK-generate-tool','StableAudio-generate-tool','ACEStep-generate-tool','YuE2-generate-tool'}
     assert {t['name'] for t in TOOLS if t['plugin']=='separation'}=={'sam-separation-tool','ACEStep-separate-tool'}
 
 

@@ -99,6 +99,14 @@ def load_config(path=None):
                 cfg[key] = installed.get(key, str(runtime/relative))
     config.setdefault('dsh', {})['runtime_dir'] = str(runtime)
     config.setdefault('dsp', {})['ffmpeg_path'] = facts['tools']['ffmpeg_path']
+    sheetsage_config = config.get('sheetsage2', {})
+    if sheetsage_config.get('ffmpeg') == 'ffmpeg':
+        sheetsage = facts.get('engines', {}).get('sheetsage2', {})
+        environment_ffmpeg = (Path(sheetsage['python']).parent/'ffmpeg'
+                              if sheetsage.get('python') else None)
+        sheetsage_config['ffmpeg'] = str(environment_ffmpeg) if (
+            environment_ffmpeg is not None and environment_ffmpeg.is_file()
+        ) else facts['tools']['ffmpeg_path']
     config['_installation'] = facts
     return config
 

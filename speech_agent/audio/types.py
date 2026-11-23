@@ -18,6 +18,17 @@ def playback_duration(source_duration: float, source_offset: float = 0,
     return (end - source_offset) / playback_rate
 
 
+def duration_covers_frames(seconds, frames: int, sample_rate: int) -> bool:
+    if (seconds is None or isinstance(seconds, bool) or not isinstance(seconds, (int, float))
+            or not math.isfinite(seconds) or frames <= 0 or sample_rate <= 0):
+        return False
+    reported = seconds * sample_rate
+    if not math.isfinite(reported):
+        return False
+    roundoff = 4 * max(math.ulp(reported), math.ulp(float(frames)))
+    return abs(reported - frames) <= 1 + roundoff
+
+
 @dataclass(frozen=True)
 class AudioSample:
     data: np.ndarray

@@ -35,7 +35,7 @@ def test_tool_selection_and_model_selection_intersect(service):
     })
     assert set(catalog(service)) == {
         'ACEStep-generate-tool', 'playing_inspect', 'playing_add', 'playing_update',
-        'playing_remove', 'playing_replace', 'mixing_render', 'workflow_finish', 'workflow_stop', 'dsp_apply', 'dsp_midi_summary', 'dsp_midi_query', 'dsp_midi_compare', 'dsp_transients', 'dsp_envelope',
+        'playing_remove', 'playing_replace', 'mixing_render', 'workflow_finish', 'workflow_stop', 'dsp_apply', 'dsp_midi_summary', 'dsp_midi_query', 'dsp_midi_compare', 'dsp_transients', 'dsp_envelope', 'YuE2-match-crop-tool',
     }
     with pytest.raises(ValueError, match='disabled'):
         service.call('omni_listen', {'sample_id': service.project.original_sample_id,
