@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "speech-editing-agent"
+version = "0.1.0"
+description = "dsh speech editing tools with immutable assets and DSP playback"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "soundfile>=0.12", "fastapi>=0.115", "uvicorn>=0.30", "jsonschema>=4.20", "pydantic>=2.11,<3"]
+
+[project.scripts]
+speech-agent = "speech_agent.interfaces.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["speech_agent*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

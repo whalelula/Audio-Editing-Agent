@@ -1,0 +1,31 @@
+{
+  "AuK-generate-tool": {
+    "description": "Generate spoken speech: Instruct TTS designs a voice from text; Zero-shot TTS uses a reference voice. Voice, emotion, accent and delivery can be described. Returns a new speech asset without changing playback. Not music, sung-song or general sound-effect generation. Exact word delivery and reference-speaker similarity are not guaranteed. Prompt enhancement runs internally. For a voice reference in a delegated worker, call moss_transcribe on that reference_sample_id first. Use its segments and identify evidence for any correction. Without a reference, no transcript is needed. Outside the loop, omitting transcript for a supplied reference triggers internal transcription. Omit target_duration for estimation.",
+    "parameter_descriptions": {
+      "/properties/transcript": "Optional speech text for the voice reference. In a worker, omit to use the MOSS segment text or supply words corrected against that reference recording. An empty string denotes confirmed absence of speech.",
+      "/properties/reference_sample_id": "Optional asset containing the desired speaking voice for Zero-shot TTS; omit for Instruct TTS. It is a reference, not audio to edit.",
+      "/properties/instruction": "Complete text to speak and requested voice/style. Without a reference, describe the desired voice; do not supply only an editing command.",
+      "/properties/target_duration": "Output duration in seconds; omit for PE estimation."
+    }
+  },
+  "StableAudio-generate-tool": {
+    "description": "Generate instrumental music, solo instruments, sound effects or environmental soundscapes. Returns a new stereo asset without changing playback. Not intelligible speech synthesis or controllable sung lyrics. Tempo, instruments and event timing in the description guide generation; they are not exact constraints. Prompt enhancement runs internally.",
+    "parameter_descriptions": {
+      "/properties/instruction": "Describe the intended audible scene or instrumental music and explicit constraints.",
+      "/properties/target_duration": "Required output duration in seconds, up to 380."
+    }
+  },
+  "ACEStep-generate-tool": {
+    "description": "Generate instrumental music or sung songs, with optional lyrics, musical tempo/key/meter, vocal language and style reference. Returns a new stereo music asset without changing playback. Not ordinary speech TTS or general sound-effect generation. Lyrics, musical controls and style similarity guide generation, without exact adherence or singer-identity guarantees. Dedicated prompt enhancement runs internally; preserve user-specified lyrics and musical controls in the corresponding parameters.",
+    "parameter_descriptions": {
+      "/properties/target_duration": "Required output duration, 10–600 seconds.",
+      "/properties/lyrics": "Exact requested lyrics; omit to let PE write lyrics when a song is requested.",
+      "/properties/instrumental": "True for music without vocals; false for a song. True conflicts with vocal lyrics.",
+      "/properties/bpm": "Target musical tempo; a generation condition, not exact time stretching.",
+      "/properties/keyscale": "For example C major or F# minor.",
+      "/properties/timesignature": "Time-signature numerator as text.",
+      "/properties/vocal_language": "Language of the sung lyrics.",
+      "/properties/reference_sample_id": "Optional style reference, distinct from the edited source."
+    }
+  }
+}

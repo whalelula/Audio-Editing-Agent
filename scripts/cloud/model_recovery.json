@@ -1,0 +1,12 @@
+{
+  "engines": [
+    "stable_audio",
+    "ace_step",
+    "auk"
+  ],
+  "poll_seconds": 10,
+  "http_timeout_seconds": 8,
+  "max_attempts": 3,
+  "cooldown_seconds": 45,
+  "overdue_seconds": 240
+}

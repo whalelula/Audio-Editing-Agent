@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+v1_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# Conda base resolves the selected installation before choosing an application Python.
+speech_conda_exe="${CONDA_EXE:-$(command -v conda || true)}"
+if [[ ! -x "$speech_conda_exe" ]]; then
+    echo 'Conda executable not found. Set CONDA_EXE to your Conda executable.' >&2
+    exit 2
+fi
+speech_conda_base="$("$speech_conda_exe" info --base)"
+speech_env_prefix="$("$speech_conda_base/bin/python" "$v1_dir/scripts/resolve_environment.py" "$@")"
+export PYTHONPATH="$v1_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec "$speech_conda_exe" run --no-capture-output --prefix "$speech_env_prefix" python -m speech_agent "$@"

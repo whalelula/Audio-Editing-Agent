@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "deployment_id": "example-deployment",
+  "base_image": "nvidia/cuda:12.8.1-devel-ubuntu22.04@sha256:a99a1860ba8e2916e5c3e73b72ec4c4301653a84586e05bfc9a2aa2d58027e97",
+  "micromamba_version": "2.3.3",
+  "conda_executable": "/usr/local/bin/micromamba",
+  "pip_index": "https://pypi.tuna.tsinghua.edu.cn/simple",
+  "torch_index": "https://download.pytorch.org/whl/cu128",
+  "cuobjdump": "/usr/local/cuda/bin/cuobjdump",
+  "build_timeout_seconds": 21600,
+  "node_version": "24.19.0",
+  "target_gpu": {
+    "model": "A100",
+    "compute_capability": "8.0",
+    "required_native_architecture": "sm_80",
+    "h100_validated": false
+  },
+  "acr": {
+    "name": "YOUR_REGISTRY",
+    "registry": "YOUR_REGISTRY.azurecr.io",
+    "resource_group": "YOUR_RESOURCE_GROUP",
+    "subscription": "YOUR_SUBSCRIPTION_ID",
+    "repository": "editing-agent",
+    "tag": "v2-a100",
+    "docker_username": "YOUR_PULL_USERNAME",
+    "docker_key_vault": "YOUR_KEY_VAULT"
+  },
+  "paths": {
+    "env_root": "/opt/envs",
+    "runtime": "/opt/editing-agent/runtime",
+    "installation_record": "/opt/editing-agent/runtime/environment-installation.json",
+    "qwen_installation_record": "/opt/editing-agent/runtime/qwen3_omni-installation.json",
+    "model_root": "/models/editing-agent",
+    "writable_runtime": "/runtime/editing-agent",
+    "cache": "/runtime/editing-agent/cache",
+    "output": "/runtime/editing-agent/output",
+    "validation": "/opt/editing-agent/validation"
+  },
+  "qwen": {
+    "model": "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+    "revision": "26291f793822fb6be9555850f06dfe95f2d7e695",
+    "flash_attn_standalone": false
+  }
+}

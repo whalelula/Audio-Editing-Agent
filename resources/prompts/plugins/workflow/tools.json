@@ -1,0 +1,10 @@
+{
+  "workflow_finish": {
+    "description": "Explicitly complete the current task with a summary and optional current render_id. Does not render, listen, review, or judge quality. Analysis and no-op tasks can finish without exporting. If supplied, the render must match the current Playlist.",
+    "parameter_descriptions": {}
+  },
+  "workflow_stop": {
+    "description": "Stop with uncertain status when information needed for the requested edit cannot be established. No further editing or successful output is produced. Call before operations that depend on missing information.",
+    "parameter_descriptions": {}
+  }
+}

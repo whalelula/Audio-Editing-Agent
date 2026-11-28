@@ -1,0 +1,183 @@
+{
+  "deepseek": {
+    "base_url": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "api_key_env": "DEEPSEEK_API_KEY"
+  },
+  "qwen": {
+    "provider": "remote",
+    "window_seconds": 60,
+    "max_inline_bytes": 7000000,
+    "total_timeout_seconds": 600,
+    "remote": {
+      "base_url": "http://127.0.0.1:18001/v1",
+      "model": "Qwen3Omni-Instruct",
+      "timeout_seconds": 300,
+      "max_tokens": 4096,
+      "temperature": 0.0,
+      "text_temperature": 0.7,
+      "max_request_audio_seconds": 60
+    }
+  },
+  "dsh": {
+    "timeout_seconds": 7200,
+    "tool_timeout_seconds": 2500,
+    "model": "deepseek-flash",
+    "reasoning_effort": "high",
+    "base_url": "https://api.deepseek.com/anthropic",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "max_tokens": 32768,
+    "compaction": {
+      "threshold_ratio": 0.8,
+      "retain_ratio": 0.16,
+      "headroom_tokens": 8192,
+      "max_tokens": 8192
+    },
+    "router_protocol": "deepseek"
+  },
+  "loop": {
+    "max_steps": 50,
+    "experts": {
+      "moss": {
+        "endpoint": "http://127.0.0.1:18009/review",
+        "timeout": 240,
+        "generation": {
+          "max_new_tokens": 2048,
+          "temperature": 1.0,
+          "top_p": 1.0,
+          "top_k": 50
+        }
+      }
+    },
+    "router_tools": [
+      "skill",
+      "todo_write",
+      "delegate_audio_edit",
+      "workflow_finish",
+      "workflow_stop",
+      "run_python"
+    ],
+    "worker_tools": [
+      "skill",
+      "ask_listener_experts",
+      "moss_transcribe",
+      "sam-separation-tool",
+      "ACEStep-separate-tool",
+      "AuK-edit-tool",
+      "StableAudio-edit-tool",
+      "ACEStep-edit-tool",
+      "AuK-generate-tool",
+      "StableAudio-generate-tool",
+      "ACEStep-generate-tool",
+      "run_python"
+    ]
+  },
+  "limits": {
+    "python_timeout_seconds": 120,
+    "max_tool_calls": 1000,
+    "max_engine_calls": 500
+  },
+  "render_limits": {
+    "max_duration_seconds": 600,
+    "max_samples": 60000000
+  },
+  "dsp": {},
+  "model_services": {
+    "enabled": [
+      "sam",
+      "auk",
+      "stable_audio",
+      "ace_step",
+      "moss_transcribe"
+    ],
+    "mode": "local"
+  },
+  "plugins": {
+    "python": {
+      "enabled": true,
+      "tools": [
+        "run_python"
+      ]
+    },
+    "separation": {
+      "enabled": true,
+      "tools": [
+        "sam-separation-tool",
+        "ACEStep-separate-tool"
+      ],
+      "system_file": "../resources/prompts/plugins/separation/system.md",
+      "tools_file": "../resources/prompts/plugins/separation/tools.json"
+    },
+    "editing": {
+      "enabled": true,
+      "tools": [
+        "AuK-edit-tool",
+        "StableAudio-edit-tool",
+        "ACEStep-edit-tool"
+      ],
+      "system_file": "../resources/prompts/plugins/editing/system.md",
+      "tools_file": "../resources/prompts/plugins/editing/tools.json"
+    },
+    "generation": {
+      "enabled": true,
+      "tools": [
+        "AuK-generate-tool",
+        "StableAudio-generate-tool",
+        "ACEStep-generate-tool"
+      ],
+      "system_file": "../resources/prompts/plugins/generation/system.md",
+      "tools_file": "../resources/prompts/plugins/generation/tools.json"
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ],
+      "system_file": "../resources/prompts/plugins/workflow/system.md",
+      "tools_file": "../resources/prompts/plugins/workflow/tools.json"
+    },
+    "moss-transcribe": {
+      "enabled": true,
+      "tools": [
+        "moss_transcribe"
+      ],
+      "system_file": "../resources/prompts/plugins/moss-transcribe/system.md",
+      "tools_file": "../resources/prompts/plugins/moss-transcribe/tools.json"
+    }
+  },
+  "sam": {
+    "service_url": "http://127.0.0.1:18002",
+    "predict_spans": true,
+    "reranking_candidates": 8
+  },
+  "auk": {
+    "service_url": "http://127.0.0.1:18003",
+    "dtype": "bf16"
+  },
+  "stable_audio": {
+    "service_url": "http://127.0.0.1:18004",
+    "model": "medium",
+    "dtype": "fp16",
+    "steps": 8
+  },
+  "ace_step": {
+    "service_url": "http://127.0.0.1:18005",
+    "model": "acestep-v15-base",
+    "lm_model": "acestep-5Hz-lm-1.7B",
+    "lm_backend": "pt",
+    "dtype": "bf16",
+    "steps": 50,
+    "flow_steps": 60,
+    "shift": 1.0,
+    "cfg": 7.0,
+    "max_duration": 600,
+    "batch_size": 1,
+    "offload_to_cpu": false,
+    "offload_dit_to_cpu": false,
+    "flow_shift": 3.0
+  },
+  "moss_transcribe": {
+    "service_url": "http://127.0.0.1:18008"
+  }
+}

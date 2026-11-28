@@ -1,0 +1,8 @@
+{
+  "sample_id": "your-sample-id",
+  "metadata": "/path/to/MMAE/MMAE-meta.json",
+  "audio_root": "/path/to/MMAE",
+  "deployment_manifest": "/path/to/deployment-manifest.json",
+  "output_root": "../.runtime/validation",
+  "expected_cloud_engine": "auk"
+}

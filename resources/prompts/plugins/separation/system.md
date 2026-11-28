@@ -1,0 +1,1 @@
+Separation creates immutable AudioSamples from existing sounds. A paired target/residual and a single musical stem have different meanings; each tool documents its outputs. Separation never changes Playlist playback.

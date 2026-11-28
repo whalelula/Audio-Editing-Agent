@@ -1,0 +1,39 @@
+{
+  "AuK-edit-tool": {
+    "description": "Edit spoken words (replace, insert or delete), emotion, described voice qualities, Chinese accent reduction to standard Mandarin, nonverbal vocal events or normal/whisper delivery; also denoise, dereverberate, extend speech bandwidth and repair clipping or dropouts. Returns a new complete speech asset. The whole output is regenerated: unchanged words, speaker identity, timing and background are not locked. Not song-lyric editing or source separation. Use run_python to change gain, pitch, speed and placement. Does not change playback. Prompt enhancement runs internally. In a delegated worker, call moss_transcribe on this sample_id first. Use its segments for the edit and identify evidence for any correction. Outside the loop, omitting transcript triggers internal transcription.",
+    "parameter_descriptions": {
+      "/properties/transcript": "Optional source speech text. In a worker, omit to use the MOSS segment text or supply words corrected against the same recording. An empty string denotes confirmed absence of speech.",
+      "/properties/instruction": "One speech-editing intent. For word edits, identify the original words and replacement, or a before/after text anchor for insertion/deletion; disambiguate repeated words. Voice changes use descriptions, not reference-voice cloning.",
+      "/properties/target_duration": "Output duration in seconds; omit for PE estimation."
+    }
+  },
+  "StableAudio-edit-tool": {
+    "description": "Transform instrumental music, sound effects or environmental audio: audio_to_audio makes a whole-source variation; inpaint regenerates one or more intervals; continuation extends the end. Source and output durations must not exceed 380 seconds. Returns a complete new stereo asset, not just a patch or extension; replace playback rather than stacking it over the original. No exact word or lyric editing. Inpainting does not guarantee identical waveform outside the selected regions. Other than continuation, output duration matches the source. Prompt enhancement runs internally; no playback changes.",
+    "parameter_descriptions": {
+      "/properties/strength": "Required only for audio_to_audio: higher changes more; 1 discards source influence.",
+      "/properties/regions": "Required only for inpaint: start/end intervals in source-asset seconds, within its duration.",
+      "/properties/target_duration": "Required only for continuation: FINAL total seconds, longer than the source and at most 380. Omit in other modes.",
+      "/properties/source_description": "Optional factual description of the source. Use the observations from ask_listener_experts on this recording."
+    }
+  },
+  "ACEStep-edit-tool": {
+    "description": "Create a new music asset: cover/cover-nofsq rearrange; repaint regenerates an interval or extends the beginning/end; lego generates a named new stem; complete fills requested musical parts, not time continuation; flow_edit transforms the whole source toward instruction. Sources and extended outputs must be at most 600 seconds. No word-aligned editing, exact DSP or guaranteed preservation of every other musical detail. Full-length lego returns a new stem; local lego also contains original audio outside the selected region, so do not blindly sum it with the source. Other edits return a complete asset. Inspect metadata.output_scope for lego and metadata.source_offset_in_output for prepends before arranging playback. Prompt enhancement runs internally; no playback changes.",
+    "parameter_descriptions": {
+      "/properties/lyrics": "Exact requested lyrics; omit to let PE write lyrics when a song is requested.",
+      "/properties/instrumental": "True for music without vocals; false for a song. True conflicts with vocal lyrics.",
+      "/properties/bpm": "Target musical tempo; a generation condition, not exact time stretching.",
+      "/properties/keyscale": "For example C major or F# minor.",
+      "/properties/timesignature": "Time-signature numerator as text.",
+      "/properties/vocal_language": "Language of the sung lyrics.",
+      "/properties/reference_sample_id": "Optional style reference, distinct from the edited source.",
+      "/properties/start": "Source-asset seconds, only repaint/lego. Repaint requires start/end; lego defaults to the full source when both are omitted. Negative start prepends audio.",
+      "/properties/end": "Source-asset seconds, only repaint/lego; greater than start and at least zero. Beyond the source appends audio; start cannot leave a gap after the source. Total output must stay within 600 seconds.",
+      "/properties/track_name": "Required only for lego: the new musical stem to generate.",
+      "/properties/track_classes": "Required only for complete: musical parts to fill in, not time intervals.",
+      "/properties/strength": "Source influence for cover modes only.",
+      "/properties/source_description": "Factual description of the original recording, required for flow_edit. Obtain it with ask_listener_experts. Use instruction for the requested change.",
+      "/properties/source_lyrics": "Original lyrics when relevant; only for flow_edit. Target lyrics belong in lyrics.",
+      "/properties/flow_conditioning": "Only flow_edit; defaults to cover. All choices still require source audio and operate on the whole source."
+    }
+  }
+}

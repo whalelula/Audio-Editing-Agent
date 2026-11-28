@@ -1,0 +1,48 @@
+{
+  "model_services": {
+    "enabled": [
+      "sam",
+      "auk",
+      "stable_audio",
+      "ace_step"
+    ]
+  },
+  "plugins": {
+    "separation": {
+      "enabled": true,
+      "tools": [
+        "sam-separation-tool",
+        "ACEStep-separate-tool"
+      ]
+    },
+    "editing": {
+      "enabled": true,
+      "tools": [
+        "AuK-edit-tool",
+        "StableAudio-edit-tool",
+        "ACEStep-edit-tool"
+      ]
+    },
+    "generation": {
+      "enabled": true,
+      "tools": [
+        "AuK-generate-tool",
+        "StableAudio-generate-tool",
+        "ACEStep-generate-tool"
+      ]
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ]
+    },
+    "python": {
+      "enabled": true,
+      "tools": [
+        "run_python"
+      ]
+    }
+  }
+}

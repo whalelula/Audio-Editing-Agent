@@ -1,0 +1,20 @@
+# Choose how to use Listener Expert
+
+Choose the action and its scope in this DeepSeek session. MOSS-Audio and Qwen3-Omni hear the same audio intervals, including the reference when supplied. Qwen checks what it hears against the original MOSS report and uses the task constraints to decide the action or assess the candidate. For audible observations, use the MOSS account and attribute Qwen’s judgment separately. If the disagreement affects edit placement, follow the candidate-interval recheck in `describing-audio` before choosing a location.
+
+- **A model action depends on hearing the source.** On a tool exposing `perception`, put it beside `arguments`. In `intent`, state the exact audible target, protected material, hard limits and what to check before and after execution. Put each requested audible acceptance condition verbatim in `criteria`. Optionally give source-time `start_seconds` and/or `end_seconds` in `perception` to limit the audio heard in both pre- and post-review. These are listening bounds only. They do not restrict the model edit to that interval, and evidence from an excerpt cannot establish full-recording preservation.
+- **SAM separation.** Call SAM directly with `arguments`. SAM Judge and CLAP rank target candidates. For a separately requested listening judgment, review the returned `target_id` or `residual_id` with its original reference.
+- **A fixed engineering operation has a measurable answer.** To halve a named clip's gain, read its gain with `run_python`, multiply by 0.5, save it and read back the value. Use the tool directly. If the user independently requests a listening assessment, review the resulting audio in a separate call.
+- **The task itself is listening, or an output still needs review.** Call `ask_listener_experts` with its ordinary arguments. Identify the source, or the candidate and its original reference. This returns MOSS-Audio's evidence and Qwen's assessment. Text-only generation without reference audio has nothing to hear beforehand: generate directly and use this procedure to assess its output when required.
+
+## Authorize only a bounded adjustment
+
+Use the actual tool schema. Without `adjustments`, request a check of the proposed arguments as written. For an adjustable text field, supply a list of complete, equivalent descriptions under `choices`. For an eligible numeric field, specify `minimum` and `maximum` within the task's limits. Authorize only fields in this tool's listener schema, never the tool, source IDs, editing target or hard constraints.
+
+For example, a Stable Audio edit may authorize `strength` within a specified range. Keep the target event, protected material and hard time bounds fixed.
+
+## Act on the returned evidence
+
+Read `listener.pre`: an unchanged allowance or an authorized adjustment can execute the selected tool once. Rejection or failure to obtain the pre-check leaves the tool unexecuted. Read `listener.pre.qwen.task_reasoning` for Qwen's rationale, including why it rejected the action. Read `listener.pre.qwen.reason` for MOSS-Audio's verbatim observations. Use both to decide whether the same goal is feasible within scope; report unresolved identity or permission. Do not bypass a rejected request by silently dropping its constraints or disabling the expert.
+
+After execution keep `tool_result` and its actual output IDs. Read `listener.post` for the reviewed candidate, its reference and Qwen's conclusion. In `qwen.evaluation` read the verbatim MOSS observations. In `qwen.task_reasoning` read how Qwen applied them to the task. Report what changed, any defects, and which conditions are met, failed or unresolved. If the review fails or calls for revision, the produced sample still exists. Return its ID and the available evidence, including `review_status`, `acceptance` and any `qwen_error`. Reuse it for a focused review or decide on a correction supported by an audible defect. Do not automatically rerun generation or separation. A candidate verdict informs the router, which owns final adoption and delivery.

@@ -1,0 +1,12 @@
+.runtime/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+runs/
+.env
+config/local.json
+_exp/
+.speech-agent/
+.cache/acestep/

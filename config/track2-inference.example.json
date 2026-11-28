@@ -1,0 +1,10 @@
+{
+  "dataset_root": "/path/to/local/Track2-Agent",
+  "dataset_file": "track2_agent.json",
+  "expected_count": 500,
+  "parallelism": 5,
+  "runtime_root": "/path/to/existing/editing-agent-runtime",
+  "output_root": "/path/to/existing/editing-agent-runtime/track2-inference",
+  "archive_root": "/path/to/submissions",
+  "deployment_manifest": "/path/to/verified/deployment-manifest.json"
+}

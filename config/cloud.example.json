@@ -1,0 +1,125 @@
+{
+  "deployment_id": "example-deployment",
+  "resource_selection_confirmed": false,
+  "stop_policy": "manual",
+  "max_runtime_seconds": null,
+  "code_snapshot_id": "assigned-by-package-services",
+  "environment_record": "/opt/editing-agent/runtime/environment-installation.json",
+  "qwen_environment_record": "/opt/editing-agent/runtime/qwen3_omni-installation.json",
+  "model_mount_path": "/mnt/editing-agent-models",
+  "model_blob_prefix": "editing-agent/models",
+  "runtime_root": ".editing-agent-runtime",
+  "persistent_root": "/modelblob/editing-agent/deployments/example-deployment",
+  "secret_wait_seconds": null,
+  "stop_timeout_seconds": 60,
+  "status_interval_seconds": 2,
+  "gpus_per_node": 4,
+  "nodes": [
+    {
+      "services": {
+        "qwen": [
+          0,
+          1
+        ],
+        "auk": [
+          3
+        ]
+      }
+    },
+    {
+      "services": {
+        "stable_audio": [
+          0
+        ],
+        "ace_step": [
+          1
+        ],
+        "sam": [
+          2,
+          3
+        ]
+      }
+    }
+  ],
+  "qwen": {
+    "port": 18001,
+    "ipc_directory": "tmp/qwen-ipc",
+    "model_subdirectory": "Qwen3-Omni-30B-A3B-Instruct",
+    "served_model_name": "Qwen3Omni-Instruct",
+    "revision": "26291f793822fb6be9555850f06dfe95f2d7e695",
+    "max_model_len": 65536,
+    "max_num_seqs": 5,
+    "max_audios_per_request": 3,
+    "gpu_memory_utilization": 0.9,
+    "dtype": "bfloat16"
+  },
+  "deepseek": {
+    "node_index": 0,
+    "port": 18006,
+    "upstream": "https://api.deepseek.com",
+    "model": "deepseek-flash",
+    "timeout_seconds": 600,
+    "max_body_bytes": 16777216,
+    "max_concurrent_requests": 5
+  },
+  "project_settings": {
+    "deepseek": {
+      "model": "deepseek-flash",
+      "base_url": "https://api.deepseek.com",
+      "api_key_file": "$SERVICE_SECRET_FILE",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "timeout": 120
+    },
+    "sam": {
+      "checkpoint": "$MODEL_ROOT/sam-audio-large",
+      "judge_checkpoint": "$MODEL_ROOT/sam-audio-judge",
+      "span_checkpoint": "$MODEL_ROOT/pe-a-frame-large-perception-models-4018727",
+      "t5_path": "$MODEL_ROOT/t5-base",
+      "clap_checkpoint": "$MODEL_ROOT/clap/630k-best.pt",
+      "hf_cache": "${EDITING_AGENT_RUNTIME}/cache/sam-tokenizers/hub",
+      "device": "cuda:0",
+      "judge_device": "cuda:0",
+      "reranking_candidates": 8,
+      "predict_spans": true
+    },
+    "auk": {
+      "config": "$MODEL_ROOT/AuK/config.yaml",
+      "checkpoint": "$MODEL_ROOT/AuK/auk_base.safetensors",
+      "qwen_path": "$MODEL_ROOT/Qwen2.5-Omni-3B",
+      "device": "cuda:0",
+      "dtype": "bf16"
+    },
+    "stable_audio": {
+      "config": "$MODEL_ROOT/stable-audio-3-medium/model_config.json",
+      "checkpoint": "$MODEL_ROOT/stable-audio-3-medium/model.safetensors",
+      "t5_path": "$MODEL_ROOT/stable-audio-3-medium/t5gemma-b-b-ul2",
+      "device": "cuda:0",
+      "dtype": "fp16"
+    },
+    "ace_step": {
+      "base_dir": "$MODEL_ROOT/ace-step/base",
+      "common_dir": "$MODEL_ROOT/ace-step/common",
+      "device": "cuda:0",
+      "dtype": "bf16"
+    }
+  },
+  "model_concurrency": {
+    "sam": 6,
+    "auk": 5,
+    "stable_audio": 5,
+    "ace_step": 5
+  },
+  "sam_worker_devices": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    1
+  ],
+  "sam_tokenizer_cache": {
+    "runtime_subdirectory": "sam-tokenizers/hub",
+    "roberta_source": "sam-audio-hf/hub/models--roberta-base",
+    "model_source": "sam-tokenizers/hub"
+  }
+}

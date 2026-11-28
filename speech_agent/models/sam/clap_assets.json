@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "tokenizers": [
+    {
+      "repo_id": "bert-base-uncased",
+      "source_repo_id": "google-bert/bert-base-uncased",
+      "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+      "tokenizer_class": "BertTokenizer",
+      "files": [
+        "config.json",
+        "tokenizer_config.json",
+        "vocab.txt"
+      ]
+    },
+    {
+      "repo_id": "roberta-base",
+      "source_repo_id": "roberta-base",
+      "revision": "e2da8e2f811d1448a5b465c236feacd80ffbac7b",
+      "tokenizer_class": "RobertaTokenizer",
+      "files": [
+        "config.json",
+        "tokenizer_config.json",
+        "vocab.json",
+        "merges.txt"
+      ]
+    },
+    {
+      "repo_id": "facebook/bart-base",
+      "source_repo_id": "facebook/bart-base",
+      "revision": "aadd2ab0ae0c8268c7c9693540e9904811f36177",
+      "tokenizer_class": "BartTokenizer",
+      "files": [
+        "config.json",
+        "vocab.json",
+        "merges.txt"
+      ]
+    }
+  ],
+  "text_encoder": {
+    "repo_id": "roberta-base",
+    "config_class": "RobertaConfig",
+    "weight_files": [
+      "model.safetensors",
+      "pytorch_model.bin"
+    ],
+    "weight_index_files": [
+      "model.safetensors.index.json",
+      "pytorch_model.bin.index.json"
+    ]
+  }
+}

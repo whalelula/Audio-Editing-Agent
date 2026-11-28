@@ -1,0 +1,183 @@
+/** One independent official DSH Agent and one private audio workspace per router call. */
+import { randomUUID } from 'node:crypto'
+import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-agent-preset-registry'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { AudioIdentity } from './index.ts'
+import { workerTool } from './qwen.ts'
+
+export interface LoopConfig {
+  routerPreset: string
+  workerPreset: string
+  delegateTool: string
+  routerTools: string[]
+  workerTools: string[]
+  maxSteps: number
+  qwen: { timeoutMs: number }
+}
+interface Delegation { task: string; input_ids: string[]; transcript_input_ids?: string[]; constraints?: string[]; require_listener?: boolean; acceptance_criteria?: string[] }
+
+interface Report { status: 'success' | 'incomplete' | 'failure'; artifact_ids: string[]; conclusion: string }
+
+const strList = { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true }
+const incomplete = (conclusion: string, artifact_ids: string[] = []): Report => ({ status: 'incomplete', artifact_ids, conclusion })
+const message = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+async function backend(route: string, data: object, signal: AbortSignal): Promise<Response> {
+  const token = process.env.SPEECH_AGENT_TOKEN
+  const response = await fetch(new URL('/worker/'+route, process.env.SPEECH_AGENT_URL), {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer '+token } : {}) },
+    body: JSON.stringify(data), signal,
+  })
+  if (!response.ok) throw new Error(`Worker backend ${route} HTTP ${response.status}: ${(await response.text()).slice(0,500)}`)
+  return response
+}
+
+export function installDelegation(ctx: Context, config: LoopConfig, workers: Map<string, AudioIdentity>) {
+  if (!Number.isSafeInteger(config.maxSteps) || config.maxSteps < 1) throw new Error('maxSteps must be a positive integer')
+  if (config.workerTools.includes(config.delegateTool))
+    throw new Error('The delegation tool cannot be a worker capability')
+  ctx.tools.register({
+    name: config.delegateTool,
+    description: 'Delegate a complete model-assisted audio task to one private DeepSeek worker session. It runs project tools and can request a Listener Expert check before and after an eligible model action. For an audio description, comparison, acceptance check or evaluation, require Listener Expert evidence (MOSS-Audio\'s observations and Qwen\'s assessment). Use require_listener for a text answer about existing audio and acceptance_criteria for new audio that needs acceptance. Other work such as formal transcription, generation or editing can proceed without experts unless it includes one of these checks. Read status, artifact_ids, conclusion and listener_reviews. Incomplete handoffs may include the original candidate WAV for inspection or another listening check. Use each sample\'s acceptance verdict when deciding adoption. For requested transcripts also read the returned MOSS segments alongside any audio-checked corrections in the conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.',
+    parameters: { type: 'object', properties: {
+      task: { type: 'string', minLength: 1, description: 'Specify the goal, source/reference roles and desired deliverable. Match audio1, audio2 and their IDs using attachment_sample_ids. The user instruction determines each attachment\'s role. For a text evaluation of existing audio, include the audible conditions here.' },
+      input_ids: { ...strList, description: 'Exact published sample IDs for all sources and references this worker needs. A fresh delegation has its own workspace.' },
+      constraints: { ...strList, description: 'Requirements to preserve, operation order and requested controls.' },
+      acceptance_criteria: { ...strList, description: 'Audible acceptance conditions for a new audio deliverable. The Listener Expert must review each final candidate using these exact conditions. Leave empty for a text-only result.' },
+      transcript_input_ids: { ...strList, description: 'Subset of input_ids requiring formal MOSS transcription. Omit for a listening description unless a transcript is also needed.' },
+      require_listener: { type: 'boolean', description: 'Set true for listening descriptions, comparisons, acceptance checks or evaluations of supplied audio. MOSS-Audio and Qwen3-Omni hear the same audio intervals. Qwen grounds its assessment in the original MOSS report and the task. If listeners disagree on an edit position, require a separate replay of each candidate interval with the same neutral question. Nonempty acceptance_criteria already require this on each new audio deliverable.' },
+    }, required: ['task', 'input_ids'], additionalProperties: false },
+    timeoutMs: Number(process.env.SPEECH_AGENT_TOOL_TIMEOUT_MS ?? 1800000),
+    output: { schema: {}, render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] } },
+    async execute(args, exec) {
+      const root = ctx.speechSessionBinding.capture(exec.agent)
+      if (!root || root.call_id || root.agent_id !== root.root_id) throw new Error('Only the bound router may delegate')
+      const requested = args as Delegation
+      const spec = { ...requested, constraints: requested.constraints ?? [],
+        acceptance_criteria: requested.acceptance_criteria ?? [] }
+      const sessionId = ('session-'+randomUUID()) as SessionId
+      const identity = Object.freeze({ root_id: root.root_id, generation: root.generation, agent_id: sessionId, call_id: exec.callId })
+      const open = await backend('open', { ...spec, ...identity }, exec.signal)
+      const { input_ids, attachment_sample_ids } = await open.json() as { input_ids: string[]; attachment_sample_ids: Record<string, string> }
+      workers.set(sessionId, identity)
+      let delivery: Report | undefined
+      let result: Report
+      try {
+        const { provider, model } = exec.agent!.session.requestHeader()!.config
+        const handle = await ctx.agents.create({
+          sessionId, agentOptions: { provider, model },
+          signal: exec.signal, meta: { cwd: process.cwd(), agentPreset: config.workerPreset },
+          setup: async scope => {
+            await ctx.agentPresets.mount(scope, config.workerPreset)
+            scope.on('agent/pre-step', ({ step }, next) => {
+              if (step > config.maxSteps) throw new Error(`Worker exhausted its ${config.maxSteps}-step budget`)
+              return next()
+            })
+            scope.tools.guard(({ agent }) => {
+              const last = agent!.session.snapshotEvents().findLast(event => event.type === 'assistant/message')
+              if (last && last.data.message.content.filter(block => block.type === 'tool-call').length > 1)
+                return 'None of the tool calls in this response ran. Retry with one tool call and wait for its result before sending another.'
+            })
+            for (const name of config.workerTools) {
+              if (name === 'skill') continue
+              const tool = ctx.tools.get(name)
+              if (!tool) throw new Error('Missing configured worker tool: ' + name)
+              scope.tools.register(workerTool(tool, spec, config.workerTools.includes('ask_listener_experts'), async (request, signal) => {
+                const response = await backend('review', { ...request, ...identity }, signal)
+                return response.json()
+              }))
+            }
+            scope.tools.register(defineTool({
+              name: 'deliver_worker_audio',
+              description: 'End this delegation by returning the selected new audio samples and a summary to the router. Include the evidence and any missing assessment. Returning a candidate for listening does not certify acceptance. Call alone.',
+              parameters: {
+                sample_ids: { type: 'array', items: { type: 'string' }, required: true },
+                summary: { type: 'string', required: true },
+              },
+              output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
+              async execute({ sample_ids, summary }, exec) {
+                if (!sample_ids.length || !summary.trim()) throw new Error('Audio delivery requires sample IDs and a summary')
+                delivery = { status: 'success', artifact_ids: sample_ids, conclusion: summary }
+                exec.concludeTurn()
+                return summary
+              },
+            }))
+            scope.tools.register(defineTool({
+              name: 'fail_delegation',
+              description: 'End this delegation with a specific reason when work is incomplete. Include sample_ids for the actual intended candidates already produced so the router can inspect the same WAV. Omit sample_ids if none was selected. Call alone.',
+              parameters: { reason: { type: 'string', required: true }, sample_ids: { type: 'array', items: { type: 'string' } } },
+              output: { schema: { type: 'string' }, render: (_args, text) => [{ type: 'text', text }] },
+              async execute({ reason, sample_ids }, exec) {
+                if (!reason.trim()) throw new Error('A failure reason is required')
+                delivery = incomplete(reason, sample_ids)
+                exec.concludeTurn()
+                return reason
+              },
+            }))
+            // The native skill reader keeps its own schema and resolves this worker's preset.
+            scope.tools.restrict({ allow: config.workerTools.filter(name => name === 'skill') })
+          },
+        })
+        const agent = handle.agent
+        const cancel = () => agent.cancel({ kind: 'parent' })
+        exec.signal.addEventListener('abort', cancel, { once: true })
+        try {
+          exec.signal.throwIfAborted()
+          const brief = [
+            spec.task,
+            'input_ids: '+JSON.stringify(input_ids),
+            'attachment_sample_ids (user attachment labels): '+JSON.stringify(attachment_sample_ids),
+            ...(spec.constraints.length ? ['Constraints: '+JSON.stringify(spec.constraints)] : []),
+            ...(spec.acceptance_criteria.length ? ['acceptance_criteria: '+JSON.stringify(spec.acceptance_criteria)] : []),
+            ...(spec.require_listener ? ['require_listener: true'] : []),
+            ...(spec.transcript_input_ids?.length ? ['transcript_input_ids: '+JSON.stringify(spec.transcript_input_ids)] : []),
+          ].join('\n\n')
+          agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: brief }] }))
+          await agent.whenIdle()
+          await ctx.sessions.flush(agent.session)
+          const events = agent.session.snapshotEvents()
+          const finalMessage = events.findLast(e => e.type === 'assistant/message')
+          const finalText = finalMessage?.data.message.content.filter(b => b.type === 'text').map(b => b.text).join('')
+          const end = events.findLast(e => e.type === 'turn/end')
+          if (end?.data.reason.kind !== 'completed') {
+            const reason = end?.data.reason
+            result = incomplete(reason?.kind === 'error' ? reason.error.message :
+              'Worker ended without completing ('+(reason?.kind ?? 'no turn')+')', delivery?.artifact_ids)
+          } else if (delivery) {
+            result = delivery
+          } else if (finalText?.trim()) {
+            result = { status: 'success', artifact_ids: [], conclusion: finalText }
+          } else {
+            result = incomplete('Worker completed without an answer')
+          }
+        } finally {
+          exec.signal.removeEventListener('abort', cancel)
+          await handle.dispose()
+        }
+      } catch (error) {
+        result = incomplete('Worker execution failed: '+message(error), delivery?.artifact_ids)
+      } finally {
+        workers.delete(sessionId)
+      }
+      if (exec.signal.aborted) result = { status: 'failure', artifact_ids: [], conclusion: 'Router cancelled the delegation' }
+      const close = (report: Report) => backend('close', { ...identity, ...report }, AbortSignal.timeout(config.qwen.timeoutMs))
+      let closed: Response
+      try { closed = await close(result) }
+      catch (error) {
+        if (result.status !== 'success') throw error
+        closed = await close(incomplete('Worker result could not be accepted: '+message(error)+'\nWorker summary: '+result.conclusion, result.artifact_ids))
+      }
+      return closed.json()
+    },
+  })
+  const decorated = new WeakSet<Agent>()
+  return (router: Agent) => {
+    if (decorated.has(router)) return
+    router.ctx.tools.restrict({ allow: config.routerTools })
+    decorated.add(router)
+  }
+}

@@ -1,0 +1,1 @@
+Editing creates a new immutable AudioSample from an existing source. Regeneration can affect content outside the requested change. Playback remains unchanged until the project places or replaces a clip on the Playlist.
