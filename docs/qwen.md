@@ -8,7 +8,11 @@
 | MOSS-Audio Thinking | `loop.experts.moss.endpoint` | `http://127.0.0.1:18009/review` |
 | MOSS-Transcribe-Diarize | `moss_transcribe.service_url` | `http://127.0.0.1:18008` |
 
-## 准备 Qwen
+## Qwen 接入
+
+在 `config/local.json` 的 `qwen.remote` 中填写 Qwen 服务地址和模型名。同机服务和托管 API 使用同一个配置项，Qwen 的位置独立于其余音频模型。
+
+### 在自己的 GPU 上部署 Qwen
 
 服务须接受原生音频，一次比较需要在同一请求中区分参考和候选。使用 Hugging Face 的 Qwen3-Omni-30B-A3B-Instruct 权重、支持该模型的 vLLM 环境和模型自带的多模态会话模板。将对外提供的模型名与 `qwen.remote.model` 对齐。仓库包含 [vLLM 环境锁](../deployment/image/locks/qwen3_omni.lock)和[服务启动参数](../deployment/services/node.py)。
 
@@ -22,6 +26,24 @@ python -m vllm.entrypoints.openai.api_server \
 ```
 
 `qwen.remote.max_tokens` 限制每次回复长度，`temperature` 和 `text_temperature` 分别控制结构化与自由文本回答。可用 `curl http://127.0.0.1:18001/v1/models` 核对模型名。
+
+### 调用已有 Qwen API
+
+将服务商提供的 API 基础地址和模型名填入 `config/local.json`。下面以需要 Bearer 密钥的服务为例。`api_key_env` 填环境变量名，运行 Agent 时将自己的密钥设置在该变量中。免鉴权服务可省略这个字段。
+
+```json
+{
+  "qwen": {
+    "remote": {
+      "base_url": "https://api.example.com/v1",
+      "model": "your-qwen-audio-model",
+      "api_key_env": "QWEN_API_KEY"
+    }
+  }
+}
+```
+
+服务需要接受 `POST /chat/completions`。音频通过 `audio_url` 字段以 Base64 WAV 传入。听评可能在同一请求中发送参考和候选两段音频，并通过 `response_format` 的 `json_schema` 模式请求非流式文本结果。连接检查使用 `GET /models` 核对模型名。
 
 ## 准备 MOSS-Audio Thinking
 

@@ -1,6 +1,6 @@
 # 常驻模型服务
 
-本文的启动、路径共享和单进程行为适用于本机服务。远端文件传输与客户端配置见[远端部署说明](cloud-services.md)。
+本文的启动、路径共享和单进程行为适用于本机服务。云端 GPU 的 SSH 接入见[模型部署](../README.md#模型部署)。
 
 separation 插件提供 `sam-separation-tool`，editing 提供 `AuK-edit-tool`，generation 提供 `AuK-generate-tool`。编辑和两种 TTS 共用同一个 AuK 服务、权重和配置；插件只区分输入用途，不按工具单独创建模型副本。模型服务不管理工程资产或时间线。
 

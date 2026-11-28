@@ -61,6 +61,75 @@ def test_remote_request_preserves_wav_and_ignores_proxy_and_keys(tmp_path,monkey
     assert str(path) not in request.content.decode()
 
 
+@pytest.mark.parametrize('authenticated', [False, True])
+def test_qwen_credentials_are_explicit_and_shared_by_both_routes(tmp_path, monkeypatch, caplog, authenticated):
+    from speech_agent.configuration.loader import load_settings
+    from speech_agent.perception.transport import RemoteTransport
+
+    caplog.set_level('DEBUG')
+    variable = 'CUSTOM_QWEN_KEY'
+    key = 'test-qwen-bearer'
+    monkeypatch.setenv(variable, key)
+    monkeypatch.setenv('OPENAI_API_KEY', 'unrelated-test-key')
+    settings = remote(api_key_env=variable) if authenticated else remote()
+    path = tmp_path/'config.json'
+    path.write_text(json.dumps({'qwen': settings}))
+    config = selected(load_settings(path, required_engines=())['qwen'])
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, request.headers.get('Authorization')))
+        assert key.encode() not in request.content
+        if request.method == 'GET':
+            return httpx.Response(200, json={'data': [{'id': config['model']}]})
+        return httpx.Response(200, json=response('hello'))
+
+    client = RemoteTransport(config, transport=httpx.MockTransport(handler))
+    assert client.check_connection()['ready']
+    assert client.text(wav(tmp_path), 'Transcribe') == 'hello'
+    header = 'Bearer ' + key if authenticated else None
+    assert calls == [('GET', '/v1/models', header), ('POST', '/v1/chat/completions', header)]
+    assert key not in json.dumps(config) and key not in caplog.text
+
+
+@pytest.mark.parametrize('operation', ['models', 'chat'])
+def test_qwen_missing_key_fails_before_network(monkeypatch, tmp_path, operation):
+    from speech_agent.perception.errors import PerceptionError
+    from speech_agent.perception.transport import RemoteTransport
+
+    name = 'MISSING_QWEN_API_KEY'
+    monkeypatch.delenv(name, raising=False)
+    transport = httpx.MockTransport(lambda req: pytest.fail('Unexpected Qwen HTTP call'))
+    client = RemoteTransport(selected(remote(api_key_env=name)), transport=transport)
+    with pytest.raises(PerceptionError, match=name):
+        if operation == 'models':
+            client.check_connection()
+        else:
+            client.text(wav(tmp_path), 'Listen')
+
+
+@pytest.mark.parametrize('operation', ['models', 'chat'])
+def test_qwen_api_error_cannot_echo_key(monkeypatch, tmp_path, caplog, operation):
+    import traceback
+    from speech_agent.perception.errors import PerceptionError
+    from speech_agent.perception.transport import RemoteTransport
+
+    name = 'CUSTOM_QWEN_KEY'
+    caplog.set_level('DEBUG')
+    key = 'test-qwen-error-token'
+    monkeypatch.setenv(name, key)
+    def handler(request):
+        return httpx.Response(401, text='Rejected ' + request.headers['Authorization'])
+    client = RemoteTransport(selected(remote(api_key_env=name)), transport=httpx.MockTransport(handler))
+    with pytest.raises(PerceptionError, match='401') as error:
+        if operation == 'models':
+            client.check_connection()
+        else:
+            client.text(wav(tmp_path), 'Listen')
+    assert key not in ''.join(traceback.format_exception(error.value))
+    assert key not in caplog.text
+
+
 @pytest.mark.parametrize('result',[response('x','length'),response(''),{'choices':[]},response('x','tool_calls')])
 def test_remote_rejects_incomplete_results(tmp_path,result):
     from speech_agent.perception.transport import RemoteTransport
@@ -129,13 +198,16 @@ def test_connection_check_rejects_wrong_model_without_audio():
     assert len(calls)==1 and calls[0].method=='GET'
 
 
-def test_real_worker_exercises_all_remote_methods(tmp_path):
+def test_real_worker_exercises_all_remote_methods(tmp_path, monkeypatch):
     from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
     import threading
     from speech_agent.perception.process import BoundedQwenPerception
     calls=[]
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
+            if self.headers.get('Authorization') != 'Bearer worker-test-key':
+                self.send_error(401)
+                return
             body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
             calls.append(body)
             prompt=body['messages'][0]['content'][0]['text']
@@ -148,7 +220,8 @@ def test_real_worker_exercises_all_remote_methods(tmp_path):
         def log_message(self,*args):pass
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-    cfg=remote(base_url=f'http://127.0.0.1:{server.server_port}/v1')
+    monkeypatch.setenv('WORKER_TEST_QWEN_KEY', 'worker-test-key')
+    cfg=remote(base_url=f'http://127.0.0.1:{server.server_port}/v1', api_key_env='WORKER_TEST_QWEN_KEY')
     cfg.update(worker_log=str(tmp_path/'qwen.log'),total_timeout_seconds=10)
     client=BoundedQwenPerception(cfg);path=wav(tmp_path)
     try:

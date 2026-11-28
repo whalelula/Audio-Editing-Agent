@@ -1,6 +1,6 @@
 # 安装、权重与配置
 
-复制 [local.example.json](../config/local.example.json) 为 `config/local.json`，将模板中的路径替换为自己的绝对路径，或设置其中引用的环境变量。设备按当前进程可见的 GPU 编号填写。按任务设置 `model_services.enabled`。可运行的单条任务见 [README](../README.md#单条示例)，已有模型服务器时见[远端部署](cloud-services.md)。
+同机 GPU 部署时，复制 [local.example.json](../config/local.example.json) 为 `config/local.json`，将模板中的路径替换为自己的绝对路径，或设置其中引用的环境变量。设备按当前进程可见的 GPU 编号填写。按任务设置 `model_services.enabled`。可运行的单条任务见 [README](../README.md#单条示例)，云端 GPU 的 SSH 接入见[模型部署](../README.md#模型部署)。
 
 ## 安装内容
 
@@ -44,7 +44,7 @@ dsh_root=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["dsh"]
 | SAM 时间定位 | https://huggingface.co/facebook/pe-a-frame-large/tree/40187271298f84e2966d4518c88dde698540c9ad | `perception_models` 分支；config.json、model.safetensors、preprocessor_config.json、tokenizer 文件 |
 
 
-v2.0 默认开启自动时间定位，逐个生成 8 个候选，按 `5 × CLAP + JudgeOverall` 选优。除 SAM、T5 和 judge 外，还需 pe-a-frame-large、CLAP 权重及包含 roberta-base 的 Hugging Face 缓存；配置字段见 [本地配置示例](../config/local.example.json)。模型默认离线加载。云端 Qwen API 和 AuK 的本地 Qwen2.5 编码器是两套独立资源。
+v2.0 默认开启自动时间定位，逐个生成 8 个候选，按 `5 × CLAP + JudgeOverall` 选优。除 SAM、T5 和 judge 外，还需 pe-a-frame-large、CLAP 权重及包含 roberta-base 的 Hugging Face 缓存；配置字段见 [本地配置示例](../config/local.example.json)。模型默认离线加载。Qwen 听评服务和 AuK 的本地 Qwen2.5 编码器是两套独立资源。
 
 SAM 的固定官方 PEAudioFrame 加载器在线下载时指定 `revision="perception_models"`，但本地目录会直接读取文件。默认 `main` 分支是 Transformers 格式，不能用于此加载器；必须从上表同一 snapshot 获取配置与权重。`doctor` 检查配置格式和加载器要求的准确文件名，不通过重命名参数、关闭时间定位或修改模型环境绕过不兼容。
 

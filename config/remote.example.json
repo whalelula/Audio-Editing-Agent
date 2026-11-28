@@ -8,20 +8,5 @@
       "ace_step"
     ],
     "connection_file": "../.runtime/access/connections.json"
-  },
-  "qwen": {
-    "provider": "remote",
-    "remote": {
-      "base_url": "http://127.0.0.1:18001/v1",
-      "model": "Qwen3Omni-Instruct"
-    }
-  },
-  "deepseek": {
-    "base_url": "http://127.0.0.1:18006",
-    "model": "deepseek-flash"
-  },
-  "dsh": {
-    "base_url": "http://127.0.0.1:18006/anthropic",
-    "model": "deepseek-flash"
   }
 }

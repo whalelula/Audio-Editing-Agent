@@ -1,12 +1,14 @@
 """Settings for deployed listening models."""
 from __future__ import annotations
 import math
+import re
 from urllib.parse import urlsplit
 
 COMMON_DEFAULTS = {'window_seconds':60, 'max_inline_bytes':7000000, 'total_timeout_seconds':600}
 REMOTE_DEFAULTS = {'base_url':'http://127.0.0.1:18001/v1', 'model':'Qwen3Omni-Instruct',
                    'timeout_seconds':300, 'max_tokens':4096, 'temperature':0.0, 'text_temperature':0.7,
                    'max_request_audio_seconds':60}
+REMOTE_FIELDS = REMOTE_DEFAULTS.keys() | {'api_key_env'}
 
 
 MOSS_GENERATION_FIELDS = {'max_new_tokens', 'temperature', 'top_p', 'top_k'}
@@ -38,9 +40,13 @@ def resolve_qwen(config: dict) -> dict:
     backend = config.get('remote', {})
     if not isinstance(backend, dict):
         raise ValueError('qwen.remote must be an object')
-    unknown = backend.keys() - REMOTE_DEFAULTS.keys()
+    unknown = backend.keys() - REMOTE_FIELDS
     if unknown:
         raise ValueError(f'Unknown configuration qwen.remote.{sorted(unknown)[0]}')
+    if 'api_key_env' in backend:
+        name = backend['api_key_env']
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+            raise ValueError('qwen.remote.api_key_env must be an environment variable name')
     cfg = {**COMMON_DEFAULTS, **config, **REMOTE_DEFAULTS, **backend, 'provider': 'remote'}
     cfg.pop('remote', None)
     for field in ('window_seconds','total_timeout_seconds','timeout_seconds'):

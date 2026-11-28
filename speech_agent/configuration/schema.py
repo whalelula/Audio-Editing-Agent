@@ -4,13 +4,13 @@ from __future__ import annotations
 import math
 
 from speech_agent.execution.catalogue import TOOLS, role_tool_names, validate_plugin_settings
-from speech_agent.perception.config import MOSS_GENERATION_FIELDS, REMOTE_DEFAULTS, validate_moss_generation
+from speech_agent.perception.config import MOSS_GENERATION_FIELDS, REMOTE_FIELDS, validate_moss_generation
 
 FIELDS = {
     'deepseek': {'base_url', 'model', 'api_key_env', 'api_key_file', 'timeout'},
     'qwen': {'provider', 'window_seconds', 'max_inline_bytes', 'total_timeout_seconds',
              'worker_log', 'remote'},
-    'qwen.remote': REMOTE_DEFAULTS.keys(),
+    'qwen.remote': REMOTE_FIELDS,
     'loop': {'max_steps', 'experts', 'router_tools', 'worker_tools'},
     'loop.experts': {'moss'},
     'loop.experts.moss': {'endpoint', 'timeout', 'generation'},

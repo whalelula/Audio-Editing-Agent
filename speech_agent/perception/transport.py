@@ -2,6 +2,7 @@
 from __future__ import annotations
 import base64
 import json
+import os
 from pathlib import Path
 import re
 
@@ -22,10 +23,32 @@ def _decode_json(text):
 
 
 class RemoteTransport:
-    """The deployed Thinker protocol: audio_url, nonstreaming text, no API key."""
+    """The deployed Thinker protocol uses audio_url and nonstreaming text."""
     def __init__(self,config,*,transport=None):
         self.config=config
         self._transport=transport  # Test-only injection, never a configuration field.
+
+    def _fetch_json(self, method, route, *, timeout, **kwargs):
+        name = self.config.get('api_key_env')
+        headers = {}
+        if name:
+            key = os.environ.get(name)
+            if not key:
+                raise PerceptionError(f'Qwen API key environment variable {name} is unset or empty')
+            if not re.fullmatch(r'[!-~]+', key):
+                raise PerceptionError(f'Invalid Bearer token in Qwen environment variable {name}')
+            headers['Authorization'] = 'Bearer ' + key
+        try:
+            with httpx.Client(trust_env=False, timeout=timeout, transport=self._transport, headers=headers) as client:
+                response = client.request(method, self.config['base_url'].rstrip('/') + route, **kwargs)
+                if response.is_error:
+                    detail = '' if name else ': ' + response.text[:2000]
+                    raise PerceptionError(f'Remote Qwen HTTP {response.status_code}{detail}')
+                return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            if name:
+                raise PerceptionError(f'Remote Qwen {route} failed: {type(exc).__name__}') from None
+            raise
 
     def _request(self,messages,temperature,*,response_format=None):
         payload={'model':self.config['model'],'messages':messages,'stream':False,
@@ -33,14 +56,13 @@ class RemoteTransport:
         if response_format is not None:
             payload['response_format'] = response_format
         try:
-            with httpx.Client(trust_env=False,timeout=self.config['timeout_seconds'],transport=self._transport) as client:
-                response=client.post(self.config['base_url'].rstrip('/')+'/chat/completions',json=payload)
-                if response.is_error:
-                    raise PerceptionError(f'Remote Qwen HTTP {response.status_code}: {response.text[:2000]}')
-                data=response.json()
+            data = self._fetch_json('POST', '/chat/completions', timeout=self.config['timeout_seconds'], json=payload)
             choice=data['choices'][0]
             if choice.get('finish_reason')!='stop':
-                raise PerceptionError(f'Remote Qwen incomplete response: finish_reason={choice.get("finish_reason")}')
+                reason = choice.get('finish_reason')
+                if self.config.get('api_key_env') and reason not in ('length', 'tool_calls', 'content_filter'):
+                    reason = 'unexpected'
+                raise PerceptionError(f'Remote Qwen incomplete response: finish_reason={reason}')
             if choice['message'].get('tool_calls'):
                 raise PerceptionError('Remote Qwen returned unexpected tool calls')
             text=choice['message']['content']
@@ -89,16 +111,13 @@ class RemoteTransport:
 
     def check_connection(self):
         try:
-            with httpx.Client(trust_env=False,timeout=5,transport=self._transport) as client:
-                response=client.get(self.config['base_url'].rstrip('/')+'/models')
-                response.raise_for_status()
-                models=response.json()['data']
+            models = self._fetch_json('GET', '/models', timeout=5)['data']
             if self.config['model'] not in {item['id'] for item in models}:
                 raise PerceptionError(f'Remote Qwen model {self.config["model"]} is not advertised by /models')
             return {'provider':'remote','base_url':self.config['base_url'],'model':self.config['model'],'ready':True}
         except PerceptionError:raise
         except (httpx.HTTPError,ValueError,KeyError,TypeError) as exc:
-            raise PerceptionError(f'Remote Qwen unavailable at {self.config["base_url"]}; check the independently managed SSH tunnel: {exc}') from exc
+            raise PerceptionError(f'Remote Qwen unavailable at {self.config["base_url"]}; check the configured endpoint: {exc}') from exc
 
 
 def check_qwen_connection(config):

@@ -10,3 +10,4 @@ config/local.json
 _exp/
 .speech-agent/
 .cache/acestep/
+AGENTS.md
