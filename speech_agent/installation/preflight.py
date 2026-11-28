@@ -11,7 +11,7 @@ from speech_agent.models.registry import enabled_engines, get_model, implementat
 def asset_checks(config):
     from speech_agent.models.artifacts import remote_mode
     if remote_mode(config):
-        return []  # Cloud health/provenance is verified by check_model_services.
+        return []  # check_model_services verifies remote model health and provenance.
     checks = []
     for engine in enabled_engines(config):
         spec = get_model(engine)

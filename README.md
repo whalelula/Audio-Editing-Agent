@@ -33,23 +33,10 @@ python3 scripts/run_example.py example/task.json
 
 ## 模型部署
 
-### 同机 GPU
+- **同机 GPU**：从 [local.example.json](config/local.example.json) 创建 `config/local.json`，填写权重、设备和启用的模型。运行 `./scripts/setup_env.sh` 安装模型环境，再用 `./run models start` 加载。见[安装与权重](docs/installation.md)。
+- **自备远端 GPU**：部署兼容的模型服务，用 SSH 将服务端口转发到本机。在客户端配置 `model_services.mode` 为 `remote`，并提供与服务实例对应的连接清单。见[模型服务说明](docs/model-services.md)。
 
-Agent 和音频模型在同一台 GPU 机器上运行。将 [local.example.json](config/local.example.json) 复制为 `config/local.json`，填写本机权重路径和 GPU 编号，在 `model_services.enabled` 中列出要用的模型。使用默认的 `local` 模式，在 Agent 机器上执行：
-
-```bash
-./scripts/setup_env.sh
-./run models start
-./run models status
-```
-
-权重和依赖见[安装说明](docs/installation.md)。
-
-### 云端 GPU（SSH）
-
-Agent 在本机运行，模型服务在自己的云端 GPU 机器上运行。通过 SSH 端口转发，让 Agent 从本地端口访问远端服务。主机、账号、端口和认证方式按自己的环境设置。Agent 端使用 `remote` 模式，填写本次部署的连接清单，并将各模型的服务地址对应到本地转发端口。见[客户端配置示例](config/remote.example.json)。
-
-**Qwen 可独立选择接入方式。** 上述两种部署都可以使用自己 GPU 上运行的 Qwen，也可以直接调用支持音频输入的兼容 Qwen API。服务地址、模型名和密钥设置见 [Qwen 接入说明](docs/qwen.md)。
+**Qwen 听评**可使用自己 GPU 上的模型或支持音频输入的兼容 API。见[听评配置](docs/qwen.md)。
 
 ## 发布包
 

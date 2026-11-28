@@ -11,3 +11,4 @@ _exp/
 .speech-agent/
 .cache/acestep/
 AGENTS.md
+/tests/

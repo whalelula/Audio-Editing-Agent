@@ -303,7 +303,7 @@ def prepared_model_services(config, *, output=None):
 def stop_service(config,engine):
     from .artifacts import remote_mode
     if remote_mode(config):
-        raise EngineError('Cannot stop remote services from the local Agent; use the cloud service control command')
+        raise EngineError('Stop remote model services on their service host')
     directory=state_dir(config)
     with service_lock(directory,engine):
         record=read_record(directory,engine)

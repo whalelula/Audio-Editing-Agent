@@ -172,5 +172,5 @@ class RemoteWorker:
     def close(self):
         from .artifacts import remote_mode
         if remote_mode(self.config):
-            return  # A disconnected local client does not cancel cloud inference.
+            return  # A disconnected client does not cancel inference on the service.
         self.cancel()  # Only this client's in-flight job, never the service itself.

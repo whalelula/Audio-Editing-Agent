@@ -1,4 +1,4 @@
-"""SSH-forwarded HTTP client with durable receipts and explicit result recovery."""
+"""HTTP client for model artifacts with durable receipts and explicit result recovery."""
 from __future__ import annotations
 import json
 from pathlib import Path, PurePosixPath
@@ -46,7 +46,7 @@ def remote_connection(config, engine, *, allocate=False, instance_id=None):
             raise ValueError('Invalid service credential file')
         return service, token
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise EngineError('Invalid remote connection; connect the cloud SSH tunnels and load their connection file') from exc
+        raise EngineError('Invalid model-service connection file or credentials') from exc
 
 
 def check_remote(config, engine, require_loaded=False, *, selected=None):
@@ -165,7 +165,7 @@ class ArtifactClient:
         stage.mkdir(mode=0o700)
         references = {'input://'+fid: p for fid, p in receipt['inputs'].items()}
         references.update({str(p): p for p in receipt['inputs'].values()})
-        # Cloud input paths can occur inside trace JSON rather than the result object.
+        # Service-side input paths can occur inside trace JSON rather than the result object.
         for fid, local in receipt['inputs'].items():
             references['input://'+fid] = local
         entries = []
