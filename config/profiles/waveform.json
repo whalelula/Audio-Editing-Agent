@@ -1,0 +1,6 @@
+{
+  "model_services": {"enabled": []},
+  "loop": {
+    "router_tools": ["skill", "todo_write", "run_python", "workflow_finish", "workflow_stop"]
+  }
+}

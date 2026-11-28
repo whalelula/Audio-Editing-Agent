@@ -40,7 +40,7 @@
 
 ## 插件与权限
 
-separation、editing 和 generation 提供 SAM、AuK、Stable Audio 和 ACE-Step。moss-transcribe 提供正式转录，listener-experts 返回 MOSS-Audio 的观察和 Qwen 的判断。python 插件向两个角色提供 `run_python`。workflow 的 `workflow_finish` 和 `workflow_stop` 由 router 使用。
+separation、editing 和 generation 提供已启用的分离、语音和音效工具。moss-transcribe 提供正式转录，listener-experts 返回 MOSS-Audio 的观察和 Qwen 的判断。python 插件向两个角色提供 `run_python`。workflow 的 `workflow_finish` 和 `workflow_stop` 由 router 使用。
 
 `run_python` 的代码绑定当前角色的工程。可读取已导入的素材，用 NumPy 或 SciPy 测量和处理波形，按 AudioClip 属性调整播放，在 `render_mix()` 成功后取得本轮渲染 ID。只有 worker 可从私有混音获得可发布的素材 ID。完整用法见[工程 Python 示例](architecture.md#工程中的-run_python)。
 
@@ -68,19 +68,19 @@ router 使用计划跟踪根任务。官方 `todo_write` 使用 `todos: [{conten
 
 ## 项目 JSON 与外置描述
 
-配置通过项目 JSON 合并。`config/profiles/speech.json` 选择 SAM/AuK，`all-audio.json` 另启用 Stable Audio 和 ACE-Step。两者都使用同一对角色。本机配置保存路径、设备和凭据。下面的示例将音频模型工具限制为 ACE-Step 编辑。
+配置通过项目 JSON 合并。`config/profiles/speech.json` 选择 SAM/AuK。更换配置后仍使用同一对角色。本机配置保存路径、设备和凭据。下面的示例将音频模型工具限制为 SAM 分离。
 
 ```json
 {
-  "model_services": {"enabled": ["ace_step"]},
+  "model_services": {"enabled": ["sam"]},
   "plugins": {
-    "editing": {
+    "separation": {
       "enabled": true,
-      "tools": ["ACEStep-edit-tool"],
-      "system_file": "../resources/prompts/plugins/editing/system.md",
-      "tools_file": "../resources/prompts/plugins/editing/tools.json"
+      "tools": ["sam-separation-tool"],
+      "system_file": "../resources/prompts/plugins/separation/system.md",
+      "tools_file": "../resources/prompts/plugins/separation/tools.json"
     },
-    "separation": {"enabled": false},
+    "editing": {"enabled": false},
     "generation": {"enabled": false}
   }
 }
@@ -143,4 +143,4 @@ conda run --no-capture-output --prefix "$speech_env_prefix" python -m pytest -q 
 
 `tests/test_multi_session_projects.py` 实际启动一个官方 DSH 进程，让两个独立 root session 并发编辑各自工程：A 的音频工具等待时，B 完成编辑、导出和提交；后续轮次继续检查工程、原始输入、输出、历史、事件、工具身份与报告隔离。
 
-完整自动检查和四模型真实推理的运行方法、输出及检查范围见 [模型与会话验证](model-validation.md)。
+完整自动检查和真实模型推理的运行方法、输出及检查范围见 [模型与会话验证](model-validation.md)。

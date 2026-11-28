@@ -4,11 +4,11 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `speech_agent/audio/` | AudioSample、AudioClip、Playlist、源范围绑定的 MIDI、保存与 DSP |
+| `speech_agent/audio/` | AudioSample、AudioClip、Playlist、保存与 DSP |
 | `speech_agent/execution/` | 每轮上下文、预算、工具执行、完成/回滚、会话协调 |
 | `speech_agent/dsh/` | 官方 DSH 对话、原生会话保存、配置与上下文 |
 | `speech_agent/models/` | 模型注册、客户端、服务生命周期、各模型运行与验证 |
-| `speech_agent/perception/` | 音源与渲染定位、Qwen 传输、专家听评、BeatThis 拍点和波形特征 |
+| `speech_agent/perception/` | 音源与渲染定位、Qwen 传输、专家听评和波形特征 |
 | `speech_agent/configuration/` | 配置读取、校验与路径解析 |
 | `speech_agent/installation/` | 安装选择、安装事实、版本与依赖检查 |
 | `speech_agent/interfaces/` | CLI、chat、HTTP 接口 |
@@ -18,7 +18,7 @@
 | `dependencies/` | 源码、Python、Conda 和系统工具锁定记录 |
 | `dsh_plugins/roles/` | 两层 DeepSeek 会话各自的身份说明与技能，随插件打包；worker 可按调用启用 Qwen 感知 |
 
-音频工程管理不可变音频、派生 MIDI 与播放状态。MIDI 绑定一个 sample/render 及源帧范围，不能改变或绑定到新音频。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型操作的输入与输出。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
+音频工程管理不可变音频及播放状态。`TurnContext` 把预算、观察、评审与状态保存在 `turns/<id>/`；`OperationLog` 保存模型操作的输入与输出。`TurnRunner` 是 run/chat 共用的一轮执行入口，负责等待进行中的调用、完成或恢复播放状态，候选音频与诊断保留。
 
 `SessionCoordinator` 协调音频工程与官方 DSH 会话；`SessionStore` 只处理目录、元数据和锁。会话切换保留同一个 DSH 进程与 HTTP 后端，调用通过会话 ID 和代次校验，过期调用不能写入新工程。独立 fork 与会话拥有的子 Agent 采用不同删除规则。
 

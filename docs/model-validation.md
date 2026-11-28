@@ -13,9 +13,9 @@
 ./run models validate --engine all --audio /path/speech.wav --device cuda:5 \
   --output-dir .runtime/validation/all-models-new
 
-# 单独验证；纯生成模型不要求输入录音
-./run models validate --engine stable_audio --device cuda:5 \
-  --output-dir .runtime/validation/stable-new
+# 单独验证一个模型
+./run models validate --engine sam --audio /path/speech.wav --device cuda:5 \
+  --output-dir .runtime/validation/sam-new
 ```
 
 `cuda:5` 是示例，须按当前可见设备选择。省略 `--device` 时沿用各模型配置；显式指定时同时设置模型的全部设备字段，包括 SAM 的 `judge_device`。`--engine all` 从模型注册表选择全部模型，不等同于默认 enabled。选中的模型必须已安装并配置完整权重，命令不会下载或安装。
@@ -26,13 +26,9 @@
 | --- | --- |
 | SAM | 从输入分离 `speech`，保留配置中的时间定位和候选数；检查 target/residual、候选文件、48 kHz 单声道与源时长 |
 | AuK | 配置的 Qwen 实际转录，DeepSeek PE 后编辑为 happy 情绪；检查非空、有限的 24 kHz 单声道结果，不强制与源长度相同 |
-| Stable Audio | DeepSeek PE 后生成 4 秒雨声；检查 44.1 kHz 双声道与请求时长 |
-| ACE-Step | DeepSeek PE 后生成 10 秒无演唱钢琴；检查 48 kHz 双声道与请求时长 |
 | MOSS Transcribe | 校验 MOSS-Transcribe-Diarize 的模型身份、音源覆盖和分段转录 |
-| MuScriptor | 对短输入转录；检查完整覆盖、有限有界音符和 excerpt 时间，不评分准确性 |
-| MOSS | 中性问题观察短输入；检查完整生成、非空回答和输入覆盖，不评分准确性 |
 
-输入录音最多复制前四秒到新的 `source.wav`，仅用于短验证，原文件不修改。报告记录实际帧数，不把文件名当作时长。生成音频检查可解码、非空、有限值与 FLOAT WAV 格式，SAM 不要求 target+residual 逐点重构原音频。通过这些检查不代表听感、文字或音符准确，也不代表编辑质量满足要求。音乐准确性、30 秒容量、A/B、取消/超时/重载、选段时间与模型结果说明见[音乐分析说明](music-analysis.md)。
+输入录音最多复制前四秒到新的 `source.wav`，仅用于短验证，原文件不修改。报告记录实际帧数，不把文件名当作时长。生成音频检查可解码、非空、有限值与 FLOAT WAV 格式，SAM 不要求 target+residual 逐点重构原音频。听感、转录准确性和编辑质量需结合实际输出另行判断。
 
 输出目录必须不存在或为空。`report.json` 汇总本次命令的结果、源码/权重来源与环境；`<model>/result.json` 保存单模型结果，`<model>/services/` 保存私有服务配置与日志。AuK 转录另有 `qwen.log`。缺少本地下载记录的权重版本记为未知，不从锁文件推定。日志、候选、JSON 和 WAV 均保留。退出码 0 表示所有选中检查通过，2 表示验证失败或参数错误。
 

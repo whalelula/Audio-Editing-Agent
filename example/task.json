@@ -1,0 +1,6 @@
+{
+  "audio": "input.wav",
+  "instruction": "将整段录音的波形幅度乘以 0.5，保持时长和采样率，不做其他处理。请导出处理后的 WAV。",
+  "config": "../config/profiles/waveform.json",
+  "output_dir": "../runs/half-gain"
+}

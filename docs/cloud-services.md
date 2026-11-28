@@ -52,30 +52,11 @@ docker build \
   -t editing-agent-env:v2.0 .
 ```
 
-镜像提供预定义的运行环境。服务代码包和模型权重需要在运行时提供。内置节点启动程序安排 Qwen、DeepSeek 转接、SAM、AuK、Stable Audio 和 ACE-Step。完整 v2.0 的转录及听评还需提供 MOSS-Transcribe-Diarize 和 MOSS-Audio Thinking 服务。
+镜像提供预定义的运行环境。服务代码包和模型权重需要在运行时提供。云端节点按所选部署配置启动服务。完整 v2.0 的转录及听评还需提供 MOSS-Transcribe-Diarize 和 MOSS-Audio Thinking 服务。
 
 ## Azure Submitter 部署
 
-以[提交配置样例](../config/cloud-submit.example.json)填写自己的计算资源、镜像清单、服务包位置、存储和认证环境。节点布局、镜像标识和实际部署配置须一致。部署使用的 Azure Submitter 由部署者安装；以下命令从仓库根目录运行。`AZURE_RUN` 指向其 `scripts/azure_run.py`，其余变量分别指向本次准备的文件。
-
-```bash
-python3 "$AZURE_RUN" --mode gpu -- bash submit_cloud_services.sh --config "$SUBMIT_CONFIG"
-```
-
-作业提供节点服务后，按[连接选项样例](../config/cloud-connect.example.json)配置个人凭据文件位置和端口。`MANIFEST` 是本次提交的 `deployment-manifest.json`，`CLOUD_CONFIG` 是服务包中的 `cloud.json`。发现程序根据实际作业生成连接配置：
-
-```bash
-python3 "$AZURE_RUN" --mode gpu -- python scripts/cloud/discover_connections.py \
-  --deployment-manifest "$MANIFEST" --cloud-config "$CLOUD_CONFIG" \
-  --connection-options "$CONNECT_OPTIONS" --subscription "$SUBSCRIPTION_ID" \
-  --resource-group "$RESOURCE_GROUP"
-```
-
-用安装记录中的 Agent 主环境 Python 执行 `scripts/cloud/connections.py connect --config /path/to/ssh-config.json`。其 `status` 命令检查连接。连接目录中的 `client-config.json` 与 `connections.json` 对应该部署和实际端口，客户端运行时使用前者作为 `--config` 参数。仅在本地运行模型时，参见[本地服务命令](model-services.md)。
-
-### 使用 Azure Submitter
-
-提交前需要已通过镜像内 CPU 检查的镜像清单和目标虚拟集群的当前占用报告。镜像清单必须包含镜像地址、digest 和通过的检查结果，其 `deployment_id` 要与服务包一致。占用报告来自部署者的集群盘点，须涵盖全部未结束作业及本人占用。报告格式和时效规则见[提交脚本](../scripts/cloud/submission.py)。将两份文件的绝对路径分别填入提交配置的 `image_manifest` 和 `occupancy_report`。
+填写自己的[提交配置](../config/cloud-submit.example.json)。提交前需要已通过镜像内 CPU 检查的镜像清单和目标虚拟集群的当前占用报告。镜像清单必须包含镜像地址、digest 和通过的检查结果，其 `deployment_id` 要与服务包一致。占用报告来自部署者的集群盘点，须涵盖全部未结束作业及本人占用。报告格式和时效规则见[提交脚本](../scripts/cloud/submission.py)。将两份文件的绝对路径分别填入提交配置的 `image_manifest` 和 `occupancy_report`。
 
 如需自行生成镜像清单，将 [build-config.json](../deployment/image/build-config.json) 复制到私有目录，填写相同的部署 ID、自己的容器注册表、订阅、镜像名和新标签。以下命令假设 `SKILL_DIR` 指向已安装的 Azure Submitter，`IMAGE_CONFIG` 指向该私有配置。从仓库根目录执行：
 
@@ -95,4 +76,13 @@ python "$SKILL_DIR/scripts/azure_run.py" --mode gpu -- bash submit_cloud_service
   --config /absolute/path/to/cloud-submit.json
 ```
 
-作业启动后，将 [cloud-connect.example.json](../config/cloud-connect.example.json) 复制到私有目录并填写自己的连接参数。使用 [discover_connections.py](../scripts/cloud/discover_connections.py) 的 `--deployment-manifest`、`--cloud-config`、`--connection-options`、`--subscription` 和 `--resource-group` 生成本部署的连接配置，其中 `--cloud-config` 指向服务包内的 `cloud.json`。在已有 Azure Submitter 环境中执行发现命令。客户端用 Agent 主环境的 Python 运行 `scripts/cloud/connections.py connect --config /absolute/path/to/ssh-config.json`，之后可使用生成的 `client-config.json`。
+作业提供节点服务后，按[连接选项样例](../config/cloud-connect.example.json)配置个人凭据文件位置和端口。`MANIFEST` 是本次提交的 `deployment-manifest.json`，`CLOUD_CONFIG` 是服务包中的 `cloud.json`。发现程序根据实际作业生成连接配置：
+
+```bash
+python3 "$SKILL_DIR/scripts/azure_run.py" --mode gpu -- python scripts/cloud/discover_connections.py \
+  --deployment-manifest "$MANIFEST" --cloud-config "$CLOUD_CONFIG" \
+  --connection-options "$CONNECT_OPTIONS" --subscription "$SUBSCRIPTION_ID" \
+  --resource-group "$RESOURCE_GROUP"
+```
+
+用安装记录中的 Agent 主环境 Python 执行 `scripts/cloud/connections.py connect --config /path/to/ssh-config.json`。其 `status` 命令检查连接。连接目录中的 `client-config.json` 与 `connections.json` 对应该部署和实际端口，客户端运行时使用前者作为 `--config` 参数。仅在本地运行模型时，参见[本地服务命令](model-services.md)。

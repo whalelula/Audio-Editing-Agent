@@ -86,7 +86,6 @@ with prepared_model_services(config), SessionCoordinator(
   project/
     project.json                当前工程
     assets/                     原始素材和衍生音频
-    midi/                       完整转录的不可变 JSON/SMF（若有）
     renders/、work/、events/    渲染、模型候选和操作记录
     turns/<turn-id>/
       before.json              本轮开始状态
@@ -129,5 +128,3 @@ RC2 没有公开物理删除接口，因此这一步由小型本地适配器完�
 交互和单次入口通过项目内 session-control 插件调用完整的官方 session-controller。一个协调器为各个独立 root session 保留绑定，跨会话复用同一个 dsh 进程和工具后端；关闭协调器时统一取消所有会话并释放。单次 run 使用同样的显式会话身份与请求编号校验，任务结束时释放进程和后端。没有修改官方 dsh 源码，也没有重新实现 LLM 决策循环。
 
 Python 负责会话列表、音频工程、逐轮保存和终端输入。会话管理命令由用户调用。router 可使用 `skill`、`todo_write`、`delegate_audio_edit` 及获准的工程工具。DeepSeek worker 在私有会话内选择音频工具，按需启用 Qwen 感知，完成委派后向 router 回报结果。根工程的完成和停止由 router 决定。同次 chat 的所有会话共用已准备的模型服务，切换、恢复和分支不会重复加载。退出只停止本次新启动的服务；通过 models start 预先启动的服务继续运行。
-
-已保存的音乐观察和 MIDI 随工程复制与恢复保留。工程 MIDI 使用原素材秒数，基于片段独立计算的波形特征和模型输出需按所选起点换算。

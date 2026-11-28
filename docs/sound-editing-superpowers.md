@@ -1,6 +1,6 @@
 # 音频编辑的角色与技能
 
-默认配置、`speech` 和 `all-audio` 都使用相同的 DeepSeek router 与 DeepSeek worker。worker 可在支持的模型工具上启用前后听评。MOSS-Audio 和 Qwen3-Omni 听同一音频区间，Qwen 根据 MOSS 听评原文和任务要求决定动作。听感冲突时以 MOSS 原文为准。SAM 直接执行，由 SAM Judge 和 CLAP 选优。安装包依据[角色清单](../dsh_plugins/cordis.patch.yml)读取 [router](../dsh_plugins/roles/router) 和 [worker](../dsh_plugins/roles/worker) 各自的身份说明和技能。`speech` 选择 SAM 和 AuK，`all-audio` 另启用 Stable Audio 和 ACE-Step。
+默认配置、`speech` 和 `all-audio` 都使用相同的 DeepSeek router 与 DeepSeek worker。worker 可在支持的模型工具上启用前后听评。MOSS-Audio 和 Qwen3-Omni 听同一音频区间，Qwen 根据 MOSS 听评原文和任务要求决定动作。听感冲突时以 MOSS 原文为准。SAM 直接执行，由 SAM Judge 和 CLAP 选优。安装包依据[角色清单](../dsh_plugins/cordis.patch.yml)读取 [router](../dsh_plugins/roles/router) 和 [worker](../dsh_plugins/roles/worker) 各自的身份说明和技能。`speech` 选择 SAM 和 AuK。
 
 | 角色 | 技能 | 何时使用 |
 | --- | --- | --- |
@@ -20,13 +20,9 @@
 
 worker 从[生成索引](../dsh_plugins/roles/worker/generating-audio.md)或[编辑索引](../dsh_plugins/roles/worker/editing-audio.md)按任务读取下层专题，共 16 页。多附件任务依据原始编号映射传递各素材的身份。听评影响切点且两份证据有分歧时，worker 按候选区间逐段复听。后评独立检查本次候选，正式转录直接执行。
 
-## 模型选择与混合内容
+## 编辑语音
 
-普通语音主要使用 AuK，环境声与音效主要使用 Stable Audio，歌曲及音乐结构主要使用 ACE-Step。纯音乐操作与约束同样适合两个模型时，默认选 ACE-Step；这不是音质排名。ACE 生成至少 10 秒，短于 10 秒的音乐生成可选 Stable；ACE 的编辑没有这个生成下限。模型当前工具说明始终决定实际可调用能力。
-
-选择针对被修改的对象，不能按文件名、MMAE 标签或占比最大的模态直接决定。混合任务分别建立目标和保护内容：例如修改台词可以保留背景 residual；向音乐加入海浪可以独立生成海浪再安排播放，不必重新生成原音乐。歌词不等同普通语音，AuK 当前工具不支持歌唱歌词编辑。
-
-所有模型结果均为新素材。完整编辑结果、新声部、带有区间外原音频的局部结果、target/residual 的采用方式不同；最终组合还需要检查重复内容、时序和平衡。多输入明确哪个是目标、哪个是提供背景的来源；多轮保留已接受的工程，不能每次重建原始输入。
+先明确目标音源及要保留的声音。例如替换一句台词时，可用 SAM 得到目标语音和剩余声音，将修改后的语音放回原环境中。worker 将选定素材交回 router，后者检查最终播放列表的时序、音量和导出结果。
 
 ## 共同约定
 
