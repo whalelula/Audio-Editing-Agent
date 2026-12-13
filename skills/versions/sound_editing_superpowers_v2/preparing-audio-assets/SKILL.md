@@ -17,7 +17,7 @@ Before the first asset-producing call, record its purpose and checks with `todo_
 | Edit one part of a mixture while protecting the rest | Isolate when needed; edit the target and retain verified unaffected parts. |
 | Keep or remove a described source | SAM target or residual (`separation-sam`); no automatic regeneration pass. |
 | Add content while preserving existing audio | Prefer an independently generated layer when the request permits; original playback remains separately editable. |
-| Bake bounds, gain, speed or pitch for reuse/model input | Load `dsp-apply` and record baked parameters explicitly. |
+| Bake bounds, gain, speed or pitch for reuse/model input | Load `run-python` and record baked parameters explicitly. |
 
 Use the current tool schema and the tool's `SKILL.md` for available modes, duration limits, and parameters. Model names are not guarantees of capability. Do not install models, start services or invent unavailable EQ, alignment, fades or effects. A service error is a processing limitation to diagnose, not permission to switch to an unrelated capability.
 

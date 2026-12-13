@@ -45,6 +45,10 @@
     "sheetsage2": {
       "repository": "https://github.com/multimodal-art-projection/YuE.git",
       "commit": "1647252d68b70cbead046ffd3f7caf036dde47ee"
+    },
+    "moss_transcribe": {
+      "repository": "https://huggingface.co/OpenMOSS-Team/MOSS-Transcribe-Diarize",
+      "commit": "10304d926740cf5a5cee05a268086e3265197910"
     }
   },
   "node": {
@@ -65,7 +69,8 @@
     "muscriptor": "3.10.21",
     "moss_music": "3.12.15",
     "yue2": "3.11.16",
-    "sheetsage2": "3.10.21"
+    "sheetsage2": "3.10.21",
+    "moss_transcribe": "3.12.16"
   },
   "weights": {
     "ace_step": {
@@ -110,6 +115,10 @@
         "repository": "m-a-p/MERT-v2-FullSong",
         "revision": "d8ba1c745e733b3908ce6ad16ebeb17ac7600a42"
       }
+    },
+    "moss_transcribe": {
+      "repository": "OpenMOSS-Team/MOSS-Transcribe-Diarize",
+      "revision": "10304d926740cf5a5cee05a268086e3265197910"
     }
   },
   "dsh_build": {

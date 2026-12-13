@@ -16,7 +16,7 @@ class ToolSpec:
         return {'name': self.name, 'plugin': self.domain, 'input_schema': self.schema}
 
 
-PLUGIN_NAMES = ('separation', 'editing', 'generation', 'dsp', 'playing', 'omni-lens', 'workflow')
+PLUGIN_NAMES = ('python', 'separation', 'editing', 'generation', 'dsp', 'playing', 'omni-lens', 'moss-transcribe', 'workflow')
 
 _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'model': None,
   'plugin': 'playing',
@@ -103,6 +103,7 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
   'input_schema': {'type': 'object',
                    'properties': {'sample_id': {'type': 'string', 'minLength': 1},
                                   'instruction': {'type': 'string', 'minLength': 1},
+                                  'transcript': {'type': 'string', 'description': 'Exact source or reference speech heard by the agent. Use an empty string for no speech.'},
                                   'target_duration': {'type': 'number', 'exclusiveMinimum': 0},
                                   'seed': {'type': 'integer', 'minimum': 0}},
                    'required': ['sample_id', 'instruction'],
@@ -112,6 +113,7 @@ _DEFINITIONS = [{'name': 'playing_inspect', 'handler': '_playing_inspect', 'mode
   'input_schema': {'type': 'object',
                    'properties': {'reference_sample_id': {'type': 'string', 'minLength': 1},
                                   'instruction': {'type': 'string', 'minLength': 1},
+                                  'transcript': {'type': 'string', 'description': 'Exact source or reference speech heard by the agent. Use an empty string for no speech.'},
                                   'target_duration': {'type': 'number', 'exclusiveMinimum': 0},
                                   'seed': {'type': 'integer', 'minimum': 0}},
                    'required': ['instruction'],
@@ -291,6 +293,18 @@ _OBSERVATION_RANGE = {
     'end_seconds': {'type': 'number', 'exclusiveMinimum': 0},
 }
 _REFERENCE_RANGE = {'reference_' + key: value for key, value in _OBSERVATION_RANGE.items()}
+_DEFINITIONS.extend([
+    {'name': 'run_python', 'handler': '_run_python', 'plugin': 'python', 'model': None,
+     'input_schema': {'type': 'object',
+                      'properties': {'code': {'type': 'string', 'minLength': 1}},
+                      'required': ['code'], 'additionalProperties': False}},
+    {'name': 'moss_transcribe', 'handler': '_moss_transcribe', 'plugin': 'moss-transcribe', 'model': 'moss_transcribe',
+     'input_schema': {'type': 'object',
+                      'properties': {'sample_id': {'type': 'string', 'minLength': 1},
+                                     'render_id': {'type': 'string', 'minLength': 1}},
+                      'oneOf': [{'required': ['sample_id']}, {'required': ['render_id']}],
+                      'additionalProperties': False}},
+])
 for _definition in _DEFINITIONS:
     if _definition['name'] in {'omni_listen', 'omni_transcribe', 'omni_review'}:
         _definition['input_schema']['properties'].update(_OBSERVATION_RANGE)

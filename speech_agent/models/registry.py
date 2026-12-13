@@ -442,3 +442,19 @@ register_model(ModelSpec(
         'speech_agent.models.sheetsage2.validation:validate', requires_audio=True),
     enabled_by_default=False,
 ))
+
+
+register_model(ModelSpec(
+    name='moss_transcribe', runtime='speech_agent.models.moss_transcribe.runtime:MossTranscribeRuntime',
+    validation=ValidationSpec('speech_agent.models.moss_transcribe.validation:validate', requires_audio=True),
+    operation='transcribe', port=18008, arguments=frozenset(),
+    field_types={'checkpoint': 'nullable_text', 'device': 'text', 'max_new_tokens': 'int',
+                 'python': 'nullable_text', 'service_url': 'text', 'timeout': 'number',
+                 'worker_log': 'nullable_text'},
+    defaults={'service_url': 'http://127.0.0.1:18008', 'device': 'cuda:0', 'timeout': 1800},
+    installation=InstallationSpec(source='moss_transcribe', python='moss_transcribe',
+        packages='dependencies/environments/moss_transcribe.lock',
+        conda='dependencies/environments/moss_transcribe.conda.lock',
+        module='configuration_moss_transcribe_diarize', source_paths=('.',)),
+    enabled_by_default=False,
+))

@@ -221,22 +221,34 @@ class ToolExecutor:
             result['metadata']=playback
         return result
 
-    def _auk_edit(self,sample_id,instruction,target_duration=None,seed=0):
+    def _auk_edit(self,sample_id,instruction,target_duration=None,seed=0,transcript=None):
         return self._run_auk(instruction,operation='edit',sample_id=sample_id,
-                             target_duration=target_duration,seed=seed)
+                             target_duration=target_duration,seed=seed,transcript=transcript)
 
-    def _auk_generate(self,instruction,reference_sample_id=None,target_duration=None,seed=0):
+    def _auk_generate(self,instruction,reference_sample_id=None,target_duration=None,seed=0,transcript=None):
         operation='zero_shot_tts' if reference_sample_id is not None else 'instruct_tts'
         return self._run_auk(instruction,operation=operation,reference_sample_id=reference_sample_id,
-                             target_duration=target_duration,seed=seed)
+                             target_duration=target_duration,seed=seed,transcript=transcript)
 
-    def _run_auk(self,instruction,*,operation,sample_id=None,reference_sample_id=None,target_duration=None,seed=0):
+    def _auk_source_transcript(self, input_id):
+        for record in reversed(self.context.state.get('observations', [])):
+            if record.get('kind') == 'speaker_transcript' and record.get('sample_id') == input_id:
+                return ' '.join(seg['text'] for seg in record.get('segments', []))
+        if any(t['name'] == 'moss_transcribe' for t in described_tools(self.config)):
+            record = self._moss_transcribe(sample_id=input_id)
+            return ' '.join(seg['text'] for seg in record.get('segments', []))
+        return self.omni.transcribe(sample_id=input_id)['transcript']
+
+    def _run_auk(self,instruction,*,operation,sample_id=None,reference_sample_id=None,target_duration=None,seed=0,transcript=None):
         """Shared PE, model call and asset recording for the two AuK tools."""
         if target_duration is not None and (not math.isfinite(target_duration) or target_duration<=0):
             raise ValueError('target_duration must be positive and finite')
         input_id=sample_id or reference_sample_id
         sample,directory=self._engine_start('auk',input_id)
-        transcript=self.omni.transcribe(sample_id=input_id)['transcript'] if sample is not None else None
+        if sample is not None and transcript is None:
+            transcript=self._auk_source_transcript(input_id)
+        elif sample is not None and transcript == '':
+            transcript='[NO_SPEECH]'
         result=self.engines.edit(sample.file_path if sample else None,instruction,str(directory),
                                  seed=seed,transcript=transcript,operation=operation,target_duration=target_duration)
         metadata=result.get('metadata',{})
@@ -569,6 +581,28 @@ class ToolExecutor:
                 return previous
         record = self.project.export(dsp_process=self.dsp_process)
         self.context.record_render(record)
+        return record
+
+    def _run_python(self, code):
+        from speech_agent.execution.project_python import run_project_python
+        return run_project_python(self, code)
+
+    def _moss_transcribe(self, sample_id=None, render_id=None):
+        from speech_agent.models.moss_transcribe.runtime import MODEL_NAME, parse_segments
+
+        path, duration, identity = self.omni.resolve(sample_id, render_id)
+        self.context.consume_engine_call('moss_transcribe', sample_id or render_id,
+                                         self.config.get('limits', {}).get('max_engine_calls', 6))
+        directory = self.project.root / 'work' / new_id('moss_transcribe')
+        directory.mkdir(parents=True, exist_ok=True)
+        result = self.engines.moss_transcribe(path, str(directory))
+        if result['model'] != MODEL_NAME or result['audio_seconds'] != duration:
+            raise ValueError('MOSS transcription must cover the supplied recording with MOSS-Transcribe-Diarize')
+        if result['segments'] != parse_segments(result['raw_text'], duration):
+            raise ValueError('MOSS transcript segments differ from its decoded response')
+        record = dict(result, **identity, observation_id=new_id('observation'),
+                      kind='speaker_transcript')
+        self.context.record_observation(record)
         return record
 
     def _workflow_finish(self, render_id=None, summary='Task completed'):

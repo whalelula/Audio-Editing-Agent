@@ -206,7 +206,7 @@ class EngineManager:
         self._cancelled = threading.Event()
         from speech_agent.models.lifecycle import OnDemandModelServices
         self._on_demand = OnDemandModelServices(config)
-        self._queued_engines = self._on_demand.allowed if config.get('_queue_on_demand') else ()
+        self._queued_engines = self._on_demand.allowed if (config.get('_queue_on_demand') or os.environ.get('SPEECH_AGENT_QUEUE_ON_DEMAND') == '1') else ()
 
     def _worker(self, engine):
         with self._lock:
@@ -332,6 +332,12 @@ class EngineManager:
         return self._request('sheetsage2', {
             'op': 'transcribe', 'source_path': str(source),
             'output_dir': str(output), **parameters,
+        })
+
+    def moss_transcribe(self, source_path: str, output_dir: str) -> dict:
+        return self._request('moss_transcribe', {
+            'op': 'transcribe', 'source_path': str(Path(source_path).resolve()),
+            'output_dir': str(Path(output_dir).resolve()),
         })
 
     def music_transcribe(self, source_path: str, output_dir: str,

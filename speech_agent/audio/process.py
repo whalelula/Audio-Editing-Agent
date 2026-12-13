@@ -11,7 +11,8 @@ import time
 class DSPProcess:
     """One turn's processes; cancellation never takes the audio project's lock."""
 
-    def __init__(self):
+    def __init__(self, *, own_group=True):
+        self._own_group = own_group
         self._cancelled = threading.Event()
         self._lock = threading.Lock()
         self._children: set[subprocess.Popen] = set()
@@ -20,11 +21,13 @@ class DSPProcess:
         if self._cancelled.is_set():
             raise RuntimeError('DSP processing was cancelled')
 
-    @staticmethod
-    def _kill(child):
+    def _kill(self, child):
         if child.poll() is None:
             try:
-                os.killpg(child.pid, signal.SIGKILL)
+                if self._own_group:
+                    os.killpg(child.pid, signal.SIGKILL)
+                else:
+                    child.kill()
             except ProcessLookupError:
                 pass
 
@@ -44,7 +47,7 @@ class DSPProcess:
         with self._lock:
             self.check_cancelled()
             child = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     stderr=subprocess.PIPE, start_new_session=True, env=env)
+                                     stderr=subprocess.PIPE, start_new_session=self._own_group, env=env)
             self._children.add(child)
         deadline = time.monotonic() + timeout
         payload = input

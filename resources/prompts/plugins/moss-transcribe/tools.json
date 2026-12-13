@@ -1,0 +1,9 @@
+{
+  "moss_transcribe": {
+    "description": "Use MOSS-Transcribe-Diarize to transcribe a complete recording by speaker. Supply exactly one sample_id or render_id. Each segment contains speaker, start_seconds, end_seconds and text. Times are relative to the start of the selected recording. Speaker labels apply within this recording. Use these segments as the transcription evidence. Preserve the requested speaker and time information. Report uncertainty or tool failure explicitly.",
+    "parameter_descriptions": {
+      "/properties/sample_id": "ID of an audio sample available in this project.",
+      "/properties/render_id": "ID of a render produced in this project."
+    }
+  }
+}

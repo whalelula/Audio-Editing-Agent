@@ -3,11 +3,22 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+from io import BytesIO
 import math
 from pathlib import Path
 import tempfile
 
 import soundfile as sf
+
+
+def wav_bytes(path):
+    """Preserve WAV files and encode other supported project audio as float WAV."""
+    if sf.info(path).format == 'WAV':
+        return Path(path).read_bytes()
+    samples, rate = sf.read(path, dtype='float32', always_2d=True)
+    with BytesIO() as wav:
+        sf.write(wav, samples, rate, format='WAV', subtype='FLOAT')
+        return wav.getvalue()
 
 
 @dataclass(frozen=True)

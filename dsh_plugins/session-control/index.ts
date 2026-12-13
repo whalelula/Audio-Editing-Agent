@@ -75,6 +75,7 @@ export function apply(ctx: Context): void {
   const tasks = new Map<SessionId, string>()
   let sessionId: SessionId | undefined
   let agent: Agent | undefined
+  const guardedAgents = new WeakSet<Agent>()
   let starting = false
   let active: number | undefined
   let activeDone: Promise<void> | undefined
@@ -191,6 +192,14 @@ export function apply(ctx: Context): void {
         const found = await controller().resolveAgent(root)
         if ('error' in found) throw found.error
         agent = found.agent; sessionId = root
+        if (!guardedAgents.has(agent)) {
+          agent.ctx.tools.guard(({ agent: current }) => {
+            const last = current!.session.snapshotEvents().findLast(event => event.type === 'assistant/message')
+            if (last && last.data.message.content.filter(block => block.type === 'tool-call').length > 1)
+              return 'None of the tool calls in this response ran. Retry with one tool call and wait for its result before sending another.'
+          })
+          guardedAgents.add(agent)
+        }
         await clearQueue()
         controller().cancel({ sessionId })
         await agent.whenIdle()

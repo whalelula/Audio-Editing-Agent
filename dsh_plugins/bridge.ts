@@ -13,6 +13,8 @@ declare module '@deepseek-ai/cordis' {
     speechPlayingReady: true
     speechWorkflowReady: true
     speechSeparationReady: true
+    speechPythonReady: true
+    mossTranscribeReady: true
   }
 }
 

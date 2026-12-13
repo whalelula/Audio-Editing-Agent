@@ -1,0 +1,1 @@
+Use moss_transcribe on each requested source for a formal transcript. Preserve the returned speaker turns and timestamps. Identify any audio-supported corrections or uncertainties by source, speaker and time. Report inference or parsing failures explicitly. A listening description does not require transcription.

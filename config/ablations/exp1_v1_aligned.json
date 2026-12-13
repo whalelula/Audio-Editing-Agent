@@ -1,0 +1,111 @@
+{
+  "deepseek": {
+    "model": "deepseek-flash"
+  },
+  "dsh": {
+    "model": "deepseek-flash",
+    "reasoning_effort": "high",
+    "max_tokens": 32768,
+    "subagents": {
+      "enabled": false
+    }
+  },
+  "qwen": {
+    "provider": "remote",
+    "remote": {
+      "base_url": "https://api.siliconflow.cn/v1",
+      "model": "Qwen/Qwen3-Omni-30B-A3B-Instruct",
+      "api_key_env": "QWEN_CAPTIONER_API_KEY",
+      "api_key_file": "/root/autodl-tmp/.secrets/qwen_captioner_api_key",
+      "timeout_seconds": 300,
+      "max_tokens": 4096,
+      "temperature": 0.0,
+      "text_temperature": 0.0
+    }
+  },
+  "limits": {
+    "python_timeout_seconds": 120,
+    "max_tool_calls": 1000,
+    "max_engine_calls": 500
+  },
+  "model_services": {
+    "enabled": [
+      "sam",
+      "auk",
+      "stable_audio",
+      "ace_step",
+      "moss_transcribe"
+    ],
+    "on_demand": [
+      "auk",
+      "stable_audio",
+      "ace_step",
+      "moss_transcribe"
+    ]
+  },
+  "plugins": {
+    "python": {
+      "enabled": true,
+      "tools": [
+        "run_python"
+      ]
+    },
+    "separation": {
+      "enabled": true,
+      "tools": [
+        "sam-separation-tool",
+        "ACEStep-separate-tool"
+      ]
+    },
+    "editing": {
+      "enabled": true,
+      "tools": [
+        "AuK-edit-tool",
+        "StableAudio-edit-tool",
+        "ACEStep-edit-tool"
+      ]
+    },
+    "generation": {
+      "enabled": true,
+      "tools": [
+        "AuK-generate-tool",
+        "StableAudio-generate-tool",
+        "ACEStep-generate-tool"
+      ]
+    },
+    "dsp": {
+      "enabled": false,
+      "tools": []
+    },
+    "playing": {
+      "enabled": false,
+      "tools": []
+    },
+    "omni-lens": {
+      "enabled": true,
+      "tools": [
+        "omni_listen",
+        "omni_review"
+      ]
+    },
+    "moss-transcribe": {
+      "enabled": true,
+      "tools": [
+        "moss_transcribe"
+      ]
+    },
+    "workflow": {
+      "enabled": true,
+      "tools": [
+        "workflow_finish",
+        "workflow_stop"
+      ]
+    }
+  },
+  "skills": {
+    "core": "using-sound-editing-superpowers",
+    "directories": [
+      "/root/autodl-tmp/editing-agent-v1/skills/versions/sound_editing_superpowers_v2"
+    ]
+  }
+}

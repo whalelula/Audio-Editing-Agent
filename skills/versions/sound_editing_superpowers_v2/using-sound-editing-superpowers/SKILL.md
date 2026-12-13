@@ -47,7 +47,7 @@ Load the dedicated tool skill before calling a tool when its parameter semantics
 - Editing, Generation, Separation and DSP produce immutable AudioSamples. Playing alone changes AudioClip references, properties and the Playlist. Inspect existing clips rather than adding duplicates. Use Playing for playback-only changes; DSP for reusable processed assets or model inputs.
 - A successful tool call is not successful audio editing. Evidence belongs to its asset/render and question. Verify new outputs and affected protected content; arrangement changes may require checking the final render. Use existing budgets and choose additional candidates or corrections from evidence, not a fixed number of iterations.
 - Audio-call budgets also include rendering and workflow calls. Keep enough calls for the remaining required checks and an explicit finish or stop. When repeated observations cannot resolve a hard uncertainty, stop while the workflow call is still available; spending the last call on another probe loses the current arrangement.
-- Only the main agent edits playback, exports or calls workflow tools. Playback changes require a current `mixing_render` result before `workflow_finish`. Analysis/no-op and explicitly requested asset-only delivery may finish without a render. Otherwise finish or stop explicitly; prose alone does not complete the task.
+- Only the main agent edits playback, exports or calls workflow tools. Playback changes require a current `run_python (`render_mix()`)` result before `workflow_finish`. Analysis/no-op and explicitly requested asset-only delivery may finish without a render. Otherwise finish or stop explicitly; prose alone does not complete the task.
 
 ## Bounded cooperation
 

@@ -9,7 +9,7 @@ Apply this method with `analyzing-audio`, `preparing-audio-assets` and `reviewin
 
 ## Establish and prepare
 
-- For content edits, transcribe the source (`omni-transcribe`), identify original/replacement words and disambiguate repeated occurrences. Insertions/deletions need before/after text anchors. Preserve all other words unless requested otherwise.
+- For content edits, transcribe the source (`moss-transcribe`), identify original/replacement words and disambiguate repeated occurrences. Insertions/deletions need before/after text anchors. Preserve all other words unless requested otherwise.
 - For voice, accent, emotion, emphasis or repair, listen (`omni-listen`) for the actual property and distinguish the desired change from protected text and speaker qualities. “Emphasize cold” requires an audible emphasis change, not merely the same transcription.
 - For TTS, load `generation-auk`. For spoken speech editing/repair, load `editing-auk`.
 - For multiple speakers, identify which occurrences belong to which voice and what is protected. Isolate (`separation-sam`) or use reliably bounded material when needed; stop if an essential speaker/occurrence cannot be established.

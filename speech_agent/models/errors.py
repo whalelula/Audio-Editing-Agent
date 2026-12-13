@@ -5,6 +5,10 @@ import os
 from collections.abc import Mapping
 
 
+class InvalidModelOutput(ValueError):
+    """Inference completed, but its generated output is unusable for this request."""
+
+
 class FatalEngineError(RuntimeError):
     """A poisoned runtime must be unloaded with all its owned subprocesses."""
 

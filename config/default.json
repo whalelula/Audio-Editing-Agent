@@ -14,7 +14,9 @@
       "model": "Qwen3Omni-Instruct",
       "timeout_seconds": 300,
       "max_tokens": 4096,
-      "max_request_audio_seconds": 60
+      "max_request_audio_seconds": 60,
+      "temperature": 0.0,
+      "text_temperature": 0.0
     },
     "cloud": {
       "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -29,7 +31,7 @@
     "tool_timeout_seconds": 2500,
     "persona_file": "../resources/prompts/persona.md",
     "subagents": {
-      "enabled": true,
+      "enabled": false,
       "max_parallel": 2,
       "persona_file": "../resources/prompts/subagent-persona.md"
     },
@@ -47,7 +49,8 @@
   },
   "limits": {
     "max_tool_calls": 60,
-    "max_engine_calls": 15
+    "max_engine_calls": 15,
+    "python_timeout_seconds": 120
   },
   "render_limits": {
     "max_duration_seconds": 600,
@@ -137,6 +140,25 @@
       ],
       "system_file": "../resources/prompts/plugins/workflow/system.md",
       "tools_file": "../resources/prompts/plugins/workflow/tools.json"
+    },
+    "python": {
+      "enabled": true,
+      "tools": [
+        "run_python"
+      ],
+      "system_file": "../resources/prompts/plugins/python/system.md",
+      "tools_file": "../resources/prompts/plugins/python/tools.json"
+    },
+    "moss-transcribe": {
+      "enabled": true,
+      "tools": [
+        "moss_transcribe"
+      ],
+      "system_file": "../resources/prompts/plugins/moss-transcribe/system.md",
+      "tools_file": "../resources/prompts/plugins/moss-transcribe/tools.json"
     }
+  },
+  "moss_transcribe": {
+    "service_url": "http://127.0.0.1:18008"
   }
 }

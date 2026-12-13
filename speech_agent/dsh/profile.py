@@ -12,10 +12,10 @@ from speech_agent.dsh.task_context import skill_options
 
 V1 = Path(__file__).resolve().parents[2]
 
-READY_SERVICES = {'separation': 'speechSeparationReady', 'editing': 'speechEditingReady',
+READY_SERVICES = {'python': 'speechPythonReady', 'separation': 'speechSeparationReady', 'editing': 'speechEditingReady',
                   'generation': 'speechGenerationReady', 'dsp': 'speechDspReady',
                   'playing': 'speechPlayingReady',
-                  'omni-lens': 'omniLensReady', 'workflow': 'speechWorkflowReady'}
+                  'omni-lens': 'omniLensReady', 'moss-transcribe': 'mossTranscribeReady', 'workflow': 'speechWorkflowReady'}
 
 
 def audio_ready(rows):
@@ -57,8 +57,7 @@ def build_profile(source: Path, plugins: Path, model: str, config: dict | None =
         row('tools', 'dsh-tools', {'mode': 'native'}),
         row('agent', 'dsh-agent'),
         row('llm-retry', 'dsh-llm-retry'),
-        row('agent-loop', 'dsh-agent-loop', {'agents': [],
-            'maxParallelToolCalls': subagents.get('max_parallel', 2) if workers_enabled else 1}),
+        row('agent-loop', 'dsh-agent-loop', {'agents': [], 'maxParallelToolCalls': 1}),
         row('skill', 'dsh-skill'),
         row('skill-filesystem', 'dsh-skill-filesystem', {'includeDefaultRoots': False,
                                                       'customSkillDirs': skill_dirs, 'watch': False}),

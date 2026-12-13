@@ -1,9 +1,10 @@
 {
   "AuK-edit-tool": {
-    "description": "Edit spoken words (replace, insert or delete), emotion, described voice qualities, Chinese accent reduction to standard Mandarin, nonverbal vocal events or normal/whisper delivery; also denoise, dereverberate, extend speech bandwidth and repair clipping or dropouts. Returns a new complete speech asset. The whole output is regenerated: unchanged words, speaker identity, timing and background are not locked. Not song-lyric editing or source separation. Use Playing for gain, pitch, speed and placement. Does not change playback. Prompt enhancement and input transcription run internally.",
+    "description": "Edit spoken words (replace, insert or delete), emotion, described voice qualities, Chinese accent reduction to standard Mandarin, nonverbal vocal events or normal/whisper delivery; also denoise, dereverberate, extend speech bandwidth and repair clipping or dropouts. Returns a new complete speech asset. The whole output is regenerated: unchanged words, speaker identity, timing and background are not locked. Not song-lyric editing or source separation. Use run_python to change gain, pitch, speed and placement. Does not change playback. Prompt enhancement runs internally. Call moss_transcribe on sample_id first or supply transcript (omitting transcript uses MOSS transcription automatically).",
     "parameter_descriptions": {
       "/properties/instruction": "One speech-editing intent. For word edits, identify the original words and replacement, or a before/after text anchor for insertion/deletion; disambiguate repeated words. Voice changes use descriptions, not reference-voice cloning.",
-      "/properties/target_duration": "Output duration in seconds; omit for PE estimation."
+      "/properties/target_duration": "Output duration in seconds; omit for PE estimation.",
+      "/properties/transcript": "Optional source speech text. Omit to reuse or run moss_transcribe automatically, or supply words corrected against the same recording. An empty string denotes confirmed absence of speech."
     }
   },
   "StableAudio-edit-tool": {

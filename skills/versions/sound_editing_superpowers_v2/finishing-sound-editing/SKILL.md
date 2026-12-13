@@ -13,7 +13,7 @@ Check the current request and plan: hard requirements supported by evidence, int
 
 | Actual result | Completion |
 |---|---|
-| Playback modified and requirements met | Load `mixing-render` and `workflow-finish`; render, check the current result, then finish with that `render_id` and a concise summary. |
+| Playback modified and requirements met | Load `run-python` (`render_mix()`) and `workflow-finish`; render, check the current result, then finish with that `render_id` and a concise summary. |
 | Explicitly requested standalone processed/generated asset, Playlist unchanged | Load `workflow-finish`; finish without `render_id`, identifying the validated sample IDs and limitations. |
 | Analysis or justified no-op, Playlist unchanged | Load `workflow-finish`; finish without `render_id`, stating findings or why no change was appropriate. |
 | Hard requirement failed, essential evidence missing or requested precision unsupported | Load `workflow-stop` and stop with the concrete unmet condition. |

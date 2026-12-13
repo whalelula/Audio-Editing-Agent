@@ -1,0 +1,8 @@
+{
+  "run_python": {
+    "description": "Run Python in this session's audio project. Assign finite JSON measurements and IDs to result (e.g. result = {'peak': np.max(np.abs(sample.data))}). A bare expression is discarded. Short print output appears in stdout. Return an AudioSample by .sample_id and an AudioClip by .clip_id. Use render_mix() to render the Playlist and obtain render_id for workflow_finish.",
+    "parameter_descriptions": {
+      "/properties/code": "Python source. Use result = ... for structured data, None with a reason for undefined measurements, and .tolist() for small arrays."
+    }
+  }
+}

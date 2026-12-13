@@ -117,7 +117,7 @@ def load_credentials(config):
         if name not in config:
             continue
         section=resolve_qwen(config[name]) if name=='qwen' else config[name]
-        if name=='qwen' and section['provider']=='remote':
+        if name=='qwen' and section['provider']=='remote' and not section.get('api_key_env') and not section.get('api_key_file'):
             continue
         variable=section.get('api_key_env',default)
         if not os.environ.get(variable) and section.get('api_key_file'):

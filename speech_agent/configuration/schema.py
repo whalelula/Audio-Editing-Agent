@@ -16,7 +16,7 @@ FIELDS = {
             'subagents', 'model', 'reasoning_effort', 'base_url', 'api_key_env', 'api_key_file', 'max_tokens', 'compaction'},
     'dsh.compaction': {'threshold_ratio', 'retain_ratio', 'headroom_tokens', 'max_tokens'},
     'dsh.subagents': {'enabled', 'max_parallel', 'persona_file'},
-    'limits': {'max_tool_calls', 'max_engine_calls'},
+    'limits': {'python_timeout_seconds', 'max_tool_calls', 'max_engine_calls'},
     'render_limits': {'max_duration_seconds', 'max_samples'},
     'dsp': set(),
     'beats': {'python', 'checkpoint', 'timeout_seconds'},
@@ -25,8 +25,8 @@ FIELDS = {
 }
 BOOL_FIELDS = {'audio_raw_b64'}
 INT_FIELDS = {'max_inline_bytes', 'max_tokens', 'headroom_tokens', 'max_retries',
-              'max_tool_calls', 'max_engine_calls', 'max_samples'}
-NUMBER_FIELDS = {'threshold_ratio', 'retain_ratio', 'timeout', 'timeout_seconds',
+              'python_timeout_seconds', 'max_tool_calls', 'max_engine_calls', 'max_samples'}
+NUMBER_FIELDS = {'temperature', 'text_temperature', 'threshold_ratio', 'retain_ratio', 'timeout', 'timeout_seconds',
                  'tool_timeout_seconds', 'window_seconds', 'total_timeout_seconds',
                  'max_request_audio_seconds', 'max_duration_seconds'}
 NULLABLE_PATHS = {'api_key_file', 'runtime_dir', 'worker_log', 'state_dir', 'sessions_dir'}
@@ -102,7 +102,7 @@ def validate_types(config):
             raise ValueError(f'{label} must be {expected}')
         if label == 'dsh.reasoning_effort' and value not in {'off', 'low', 'high', 'max'}:
             raise ValueError(f'{label} must be one of: off, low, high, max')
-        if label in {'dsh.max_tokens','dsh.compaction.max_tokens','dsh.subagents.max_parallel'} and value < 1:
+        if label in {'dsh.max_tokens','dsh.compaction.max_tokens','dsh.subagents.max_parallel','limits.python_timeout_seconds'} and value < 1:
             raise ValueError(f'{label} must be >= 1')
         if label=='dsh.compaction.headroom_tokens' and value<0:
             raise ValueError(f'{label} must be >= 0')
