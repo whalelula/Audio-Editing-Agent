@@ -65,9 +65,7 @@ def qwen_review(*, config, phase, timeline, audio_paths, moss_review, action, qu
                       "changes": {"type": "object"}, "task_reasoning": {"type": "string"}}
         else:
             instructions += (
-                "
-
-Override: Parameter adjustment by the listener is disabled. Do NOT output 'adjust' or "
+                "\n\nOverride: Parameter adjustment by the listener is disabled. Do NOT output 'adjust' or "
                 "rewrite tool arguments. Return only decision ('allow' or 'reject') and task_reasoning. "
                 "If parameters should change or the action has risks, choose 'reject' and provide clear "
                 "auditory observations plus concrete natural-language suggestions for the DeepSeek worker."
@@ -78,23 +76,26 @@ Override: Parameter adjustment by the listener is disabled. Do NOT output 'adjus
         verdicts = ["accept", "revise", "uncertain"] if criteria else ["not_requested"]
         if phase == "post" and not pre_adjustments:
             instructions += (
-                "
-
-Do not write or modify tool JSON parameters. If acceptance is 'revise', provide clear "
+                "\n\nDo not write or modify tool JSON parameters. If acceptance is 'revise', provide clear "
                 "auditory evidence and natural-language revision suggestions for the DeepSeek worker."
             )
         fields = {"task_reasoning": {"type": "string"}, "acceptance": {"type": "string", "enum": verdicts}}
     schema = {"type": "object", "additionalProperties": False, "properties": fields, "required": list(fields)}
     answer = RemoteTransport(settings).audio_json_once(instructions, context, audio_paths, schema)
-    if (not isinstance(answer, dict) or set(answer) != set(fields)
+    if (not isinstance(answer, dict)
+            or not ((set(answer) == set(fields)) if pre_adjustments else (set(fields) <= set(answer)))
             or not isinstance(answer["task_reasoning"], str) or not answer["task_reasoning"].strip()):
         raise ValueError("Qwen listener must return the requested decision and task reasoning")
+    if not pre_adjustments:
+        answer = {k: answer[k] for k in fields}
     if phase == "pre":
         if pre_adjustments:
             if (answer["decision"] not in ("allow", "adjust", "reject") or not isinstance(answer["changes"], dict)
                     or (answer["decision"] == "adjust") != bool(answer["changes"])):
                 raise ValueError("Invalid Qwen pre-action decision or changes")
         else:
+            if answer["decision"] == "adjust":
+                answer["decision"] = "reject"
             if answer["decision"] not in ("allow", "reject"):
                 raise ValueError("Invalid Qwen pre-action decision")
             answer["changes"] = {}
@@ -181,18 +182,24 @@ def qwen_review_solo(*, config, phase, timeline, audio_paths, action, question, 
                   "acceptance": {"type": "string", "enum": verdicts}}
     schema = {"type": "object", "additionalProperties": False, "properties": fields, "required": list(fields)}
     answer = RemoteTransport(settings).audio_json_once(instructions, context, audio_paths, schema)
-    if (not isinstance(answer, dict) or set(answer) != set(fields)
+    if (not isinstance(answer, dict)
+            or not ((set(answer) == set(fields)) if pre_adjustments else (set(fields) <= set(answer)))
             or not isinstance(answer["task_reasoning"], str) or not answer["task_reasoning"].strip()):
         raise ValueError("Solo Qwen listener must return the requested decision and task reasoning")
+    if not pre_adjustments:
+        answer = {k: answer[k] for k in fields}
     if phase == "pre":
         if pre_adjustments:
             if (answer["decision"] not in ("allow", "adjust", "reject") or not isinstance(answer["changes"], dict)
                     or (answer["decision"] == "adjust") != bool(answer["changes"])):
                 raise ValueError("Invalid solo Qwen pre-action decision or changes")
         else:
-            if (answer["decision"] not in ("allow", "reject")
-                    or not isinstance(answer["reason"], str) or not answer["reason"].strip()):
+            if answer["decision"] == "adjust":
+                answer["decision"] = "reject"
+            if answer["decision"] not in ("allow", "reject") or not isinstance(answer["reason"], str):
                 raise ValueError("Invalid solo Qwen pre-action decision or reason")
+            if not answer["reason"].strip():
+                answer["reason"] = answer["task_reasoning"].strip()
             answer["changes"] = {}
     else:
         if not isinstance(answer["evaluation"], str) or answer["acceptance"] not in verdicts:
