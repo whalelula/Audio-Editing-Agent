@@ -1,6 +1,6 @@
 /** A private terminal transport over the complete official SessionController. */
 import { createInterface } from 'node:readline'
-import { installDelegation, type LoopConfig } from './delegation.ts'
+import { installDelegation, type GroundingState, type LoopConfig } from './delegation.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -26,6 +26,42 @@ declare module '@deepseek-ai/cordis' {
 type Request = { id: number; op: string; root_id?: string; generation?: number; task?: string }
 const write = (value: object): void => { process.stdout.write(`${JSON.stringify(value)}\n`) }
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+function extractUserInstruction(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return ''
+  try {
+    const parsed = JSON.parse(trimmed) as { instruction?: unknown }
+    if (parsed && typeof parsed === 'object' && typeof parsed.instruction === 'string' && parsed.instruction.trim()) {
+      return parsed.instruction.trim()
+    }
+  } catch { /* plain text task */ }
+  return trimmed
+}
+
+function extractSourceSampleIds(raw: string): string[] {
+  const trimmed = raw.trim()
+  if (!trimmed) return []
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      attachment_sample_ids?: Record<string, unknown>
+      original_sample_id?: unknown
+      reference_sample_id?: unknown
+    }
+    if (!parsed || typeof parsed !== 'object') return []
+    const ids = new Set<string>()
+    if (parsed.attachment_sample_ids && typeof parsed.attachment_sample_ids === 'object') {
+      for (const value of Object.values(parsed.attachment_sample_ids)) {
+        if (typeof value === 'string' && value.trim()) ids.add(value.trim())
+      }
+    }
+    if (typeof parsed.original_sample_id === 'string' && parsed.original_sample_id.trim()) ids.add(parsed.original_sample_id.trim())
+    if (typeof parsed.reference_sample_id === 'string' && parsed.reference_sample_id.trim()) ids.add(parsed.reference_sample_id.trim())
+    return [...ids]
+  } catch {
+    return []
+  }
+}
 
 function summarize(events: readonly SessionEvent[]) {
   let final_response = ''
@@ -76,8 +112,69 @@ export function apply(ctx: Context, config: { loop: LoopConfig }): void {
   }
   const bindings = new Map<SessionId, Binding>()
   const workers = new Map<string, AudioIdentity>()
-  const decorateRouter = installDelegation(ctx, config.loop, workers)
   const tasks = new Map<SessionId, string>()
+  const taskHistory = new Map<SessionId, string[]>()
+  const getOriginalUserRequests = (rootId: SessionId): readonly string[] => {
+    const recorded = taskHistory.get(rootId)
+    if (recorded && recorded.length) return recorded
+    const root = bindings.get(rootId)
+    if (root) {
+      const fromEvents: string[] = []
+      for (const event of root.agent.session.snapshotEvents()) {
+        if (event.type !== 'user/message') continue
+        if (event.data.source?.kind !== 'user') continue
+        const raw = event.data.content
+          .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+          .map(b => b.text)
+          .join('\n')
+        const instr = extractUserInstruction(raw)
+        if (instr) fromEvents.push(instr)
+      }
+      if (fromEvents.length) return fromEvents
+    }
+    const current = tasks.get(rootId)
+    const instr = current ? extractUserInstruction(current) : ''
+    return instr ? [instr] : []
+  }
+  const sourceSampleIds = new Map<SessionId, Set<string>>()
+  const heardSourceIds = new Map<SessionId, Set<string>>()
+  const ensureSet = (map: Map<SessionId, Set<string>>, key: SessionId): Set<string> => {
+    let set = map.get(key)
+    if (!set) { set = new Set<string>(); map.set(key, set) }
+    return set
+  }
+  const grounding: GroundingState = {
+    getSourceIds(rootId) {
+      const existing = sourceSampleIds.get(rootId)
+      if (existing && existing.size) return existing
+      const root = bindings.get(rootId)
+      if (root) {
+        const discovered = ensureSet(sourceSampleIds, rootId)
+        for (const event of root.agent.session.snapshotEvents()) {
+          if (event.type !== 'user/message' || event.data.source?.kind !== 'user') continue
+          const raw = event.data.content
+            .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+            .map(b => b.text)
+            .join('\n')
+          for (const id of extractSourceSampleIds(raw)) discovered.add(id)
+        }
+        return discovered
+      }
+      return existing ?? new Set<string>()
+    },
+    registerSourceIds(rootId, ids) {
+      const set = ensureSet(sourceSampleIds, rootId)
+      for (const id of ids) if (typeof id === 'string' && id.trim()) set.add(id.trim())
+    },
+    getHeardSourceIds(rootId) {
+      return heardSourceIds.get(rootId) ?? new Set<string>()
+    },
+    markHeard(rootId, ids) {
+      const set = ensureSet(heardSourceIds, rootId)
+      for (const id of ids) if (typeof id === 'string' && id.trim()) set.add(id.trim())
+    },
+  }
+  const decorateRouter = installDelegation(ctx, config.loop, workers, getOriginalUserRequests, grounding)
   let starting = false
   const changing = new Set<SessionId>()
   let closing = false
@@ -167,7 +264,7 @@ export function apply(ctx: Context, config: { loop: LoopConfig }): void {
         }
         await controllerFiber.dispose()
         if (ctx.agents.list().length) throw new Error('Native agents remain after controller disposal')
-        bindings.clear(); tasks.clear()
+        bindings.clear(); tasks.clear(); taskHistory.clear(); sourceSampleIds.clear(); heardSourceIds.clear()
         controllerFiber = controllerContext.plugin(SessionController, { nativeOpen: false })
         await controllerFiber.await()
         respond(id, { released: true })
@@ -241,6 +338,14 @@ export function apply(ctx: Context, config: { loop: LoopConfig }): void {
     root.active = id
     root.accepting = true
     tasks.set(sessionId, request.task)
+    const extracted = extractUserInstruction(request.task)
+    if (extracted) {
+      const hist = taskHistory.get(sessionId) ?? []
+      hist.push(extracted)
+      taskHistory.set(sessionId, hist)
+    }
+    const discoveredSources = extractSourceSampleIds(request.task)
+    if (discoveredSources.length) grounding.registerSourceIds(sessionId, discoveredSources)
     root.promptAbort = new AbortController()
     let finish!: () => void
     root.activeDone = new Promise<void>(resolve => { finish = resolve })

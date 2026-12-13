@@ -61,9 +61,21 @@ def _serve(directory, settings):
     # FFmpeg belongs to the outer timed broker process group.
     render_process = DSPProcess(own_group=False)
     available = settings['turn_renders']
+    if os.environ.get('SPEECH_AGENT_NO_BWRAP') == '1':
+        sdk_parent = str(Path(__file__).resolve().parents[2])
+        child_env = {**os.environ, 'OPENBLAS_NUM_THREADS': '1', 'OMP_NUM_THREADS': '1',
+                     'SPEECH_PY_SDK': sdk_parent, 'SPEECH_PY_PROJECT': str(project.root),
+                     'SPEECH_PY_SCRIPT': str(directory / 'script.py'),
+                     'SPEECH_PY_UPLOAD': str(directory / 'upload.wav'),
+                     'SPEECH_PY_FFMPEG': str(project.ffmpeg_path or '')}
+        child_cmd = [sys.executable, '-B', str(Path(__file__).with_name('project_python_child.py'))]
+        popen_kw = dict(cwd=str(directory), env=child_env)
+    else:
+        child_cmd = _sandbox(project, directory)
+        popen_kw = {}
     with (directory / 'stderr').open('wb') as errors, subprocess.Popen(
-            _sandbox(project, directory), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=errors) as child:
+            child_cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=errors, **popen_kw) as child:
         try:
             finished = False
             operated = False

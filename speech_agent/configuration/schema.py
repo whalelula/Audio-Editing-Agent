@@ -11,8 +11,9 @@ FIELDS = {
     'qwen': {'provider', 'window_seconds', 'max_inline_bytes', 'total_timeout_seconds',
              'worker_log', 'remote'},
     'qwen.remote': REMOTE_FIELDS,
-    'loop': {'max_steps', 'experts', 'router_tools', 'worker_tools'},
-    'loop.experts': {'moss'},
+    'loop': {'max_steps', 'experts', 'router_tools', 'worker_tools',
+             'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker'},
+    'loop.experts': {'moss', 'pre_review', 'post_review', 'pre_adjustments', 'mode'},
     'loop.experts.moss': {'endpoint', 'timeout', 'generation'},
     'loop.experts.moss.generation': MOSS_GENERATION_FIELDS,
     'dsh': {'router_protocol', 'bundle_dir', 'timeout_seconds', 'tool_timeout_seconds', 'runtime_dir',
@@ -22,7 +23,7 @@ FIELDS = {
     'render_limits': {'max_duration_seconds', 'max_samples'},
     'dsp': set(),
     'beats': {'python', 'checkpoint', 'timeout_seconds'},
-    'model_services': {'enabled', 'state_dir', 'mode', 'connection_file', 'artifact_root',
+    'model_services': {'enabled', 'on_demand', 'state_dir', 'mode', 'connection_file', 'artifact_root',
                        'deployment_id', 'code_snapshot_id', 'identity_file', 'max_upload_bytes', 'upload_timeout'},
 }
 INT_FIELDS = {'max_steps', 'max_inline_bytes', 'max_tokens', 'headroom_tokens',
@@ -96,7 +97,10 @@ def validate_types(config):
         elif key in NUMBER_FIELDS:
             valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
             expected = 'a finite number'
-        elif key == 'enabled':
+        elif key in {'pre_review', 'post_review', 'pre_adjustments', 'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker'}:
+            valid = isinstance(value, bool)
+            expected = 'a boolean'
+        elif key in {'enabled', 'on_demand'}:
             valid = isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
             expected = 'a list of nonempty strings'
         else:
@@ -104,6 +108,8 @@ def validate_types(config):
             expected = 'nonempty text' + (' or null' if key in NULLABLE_PATHS else '')
         if not valid:
             raise ValueError(f'{label} must be {expected}')
+        if label == 'loop.experts.mode' and value not in {'dual', 'qwen_only'}:
+            raise ValueError('loop.experts.mode must be dual or qwen_only')
         if label == 'model_services.mode' and value not in {'local', 'remote'}:
             raise ValueError('model_services.mode must be local or remote')
         if label == 'dsh.reasoning_effort' and value not in {'off', 'low', 'high', 'max'}:

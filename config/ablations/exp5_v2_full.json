@@ -1,0 +1,8 @@
+{
+  "loop": {
+    "experts": {
+      "mode": "dual",
+      "pre_review": true
+    }
+  }
+}

@@ -1,5 +1,6 @@
 """Inside the isolated interpreter. Project writes are requests to the trusted backend."""
 import contextlib
+import os
 import json
 from pathlib import Path
 import resource
@@ -8,7 +9,8 @@ import sys
 import tempfile
 
 # The sandbox deliberately starts with -I -S and only these installed packages.
-sys.path[:0] = ['/sdk', sys.prefix + '/lib/python%d.%d/site-packages' % sys.version_info[:2]]
+_sdk = os.environ.get('SPEECH_PY_SDK', '/sdk')
+sys.path[:0] = [_sdk, sys.prefix + '/lib/python%d.%d/site-packages' % sys.version_info[:2]]
 
 import numpy as np
 import soundfile as sf
@@ -31,7 +33,7 @@ class BoundProject(Project):
         return value
 
     def import_asset(self, path):
-        shutil.copyfile(path, '/upload.wav')
+        shutil.copyfile(path, os.environ.get('SPEECH_PY_UPLOAD', '/upload.wav'))
         return self.sample(self._call('import_asset'))
 
     def add_clip(self, source_id, **properties):
@@ -68,11 +70,12 @@ def json_scalar(value):
 
 def main():
     # Limit an individual generated file, including the shared WAV upload slot.
-    project = BoundProject('/project')
+    project = BoundProject(os.environ.get('SPEECH_PY_PROJECT', '/project'))
     file_limit = project.state['render_limits']['max_samples'] * 8 + 1048576
     resource.setrlimit(resource.RLIMIT_FSIZE, (file_limit, file_limit))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    project.ffmpeg_path = '/ffmpeg' if Path('/ffmpeg').exists() else None
+    _ff = os.environ.get('SPEECH_PY_FFMPEG', '/ffmpeg')
+    project.ffmpeg_path = _ff if _ff and Path(_ff).exists() else None
 
     def process_sample(source, **kwargs):
         return _process_sample(source, ffmpeg_path=project.ffmpeg_path,
@@ -83,7 +86,7 @@ def main():
     with tempfile.TemporaryFile(mode='w+', encoding='utf-8') as log:
         try:
             with contextlib.redirect_stdout(log):
-                exec(compile(Path('/script.py').read_text(), '<run_python>', 'exec'), scope)
+                exec(compile(Path(os.environ.get('SPEECH_PY_SCRIPT', '/script.py')).read_text(), '<run_python>', 'exec'), scope)
         finally:
             log.seek(0)
             printed = log.read(4000)

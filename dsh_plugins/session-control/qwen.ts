@@ -32,7 +32,7 @@ type Field = { type: string; minimum?: number; exclusiveMinimum?: number; maximu
 const valueSchema = (field: Field) => Object.fromEntries(Object.entries(field).filter(
   ([name]) => ['type', 'minimum', 'exclusiveMinimum', 'maximum'].includes(name)))
 
-function perceptionSchema(fields: Record<string, Field>) {
+function perceptionSchema(fields: Record<string, Field>, preAdjustments: boolean = true) {
   const adjustments = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name,
     field.type === 'string' ? { type: 'object', additionalProperties: false, required: ['choices'], properties: {
       choices: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 },
@@ -40,18 +40,25 @@ function perceptionSchema(fields: Record<string, Field>) {
     } } : { type: 'object', additionalProperties: false, required: ['minimum', 'maximum'],
       properties: { minimum: valueSchema(field), maximum: valueSchema(field) } },
   ]))
+  const baseProperties = {
+    intent: { type: 'string', minLength: 1, description: 'Identify the same audible target, constraints, and the decision to make.' },
+    start_seconds: { type: 'number', minimum: 0, description: 'Listening excerpt start on each recording; does not crop the model action.' },
+    end_seconds: { type: 'number', exclusiveMinimum: 0, description: 'Listening excerpt end on each recording, in source seconds.' },
+    criteria: { type: 'array', items: { type: 'string', minLength: 1 },
+      description: 'Additional audible acceptance conditions for this candidate.' },
+  }
   return {
     type: 'object', additionalProperties: false, required: ['intent'],
-    description: 'Optional pre- and post-review. MOSS-Audio and Qwen3-Omni hear the same audio intervals. Qwen grounds its action or assessment in the original MOSS report and task. If the listeners disagree on an edit position, replay each candidate interval separately with the same neutral question. Omit for direct execution. Requires source/reference audio.',
-    properties: {
-      intent: { type: 'string', minLength: 1, description: 'Identify the same audible target, constraints, and the decision to make.' },
-      start_seconds: { type: 'number', minimum: 0, description: 'Listening excerpt start on each recording; does not crop the model action.' },
-      end_seconds: { type: 'number', exclusiveMinimum: 0, description: 'Listening excerpt end on each recording, in source seconds.' },
-      criteria: { type: 'array', items: { type: 'string', minLength: 1 },
-        description: 'Additional audible acceptance conditions for this candidate.' },
-      adjustments: { type: 'object', additionalProperties: false, properties: adjustments,
-        description: 'Only these explicitly authorized adjustments are possible. Omit to permit only allow or reject.' },
-    },
+    description: preAdjustments
+      ? 'Optional pre- and post-review. MOSS-Audio and Qwen3-Omni hear the same audio intervals. Qwen grounds its action or assessment in the original MOSS report and task. If the listeners disagree on an edit position, replay each candidate interval separately with the same neutral question. Omit for direct execution. Requires source/reference audio.'
+      : 'Optional pre- and post-review. The Listener Expert hears the audio before and/or after execution. Pre-review only returns allow or reject with auditory observations and natural-language suggestions (never modifies arguments); if rejected, revise parameters yourself and retry. Post-review assesses the candidate against criteria with natural-language feedback only. Omit for direct execution. Requires source/reference audio.',
+    properties: preAdjustments
+      ? {
+          ...baseProperties,
+          adjustments: { type: 'object', additionalProperties: false, properties: adjustments,
+            description: 'Only these explicitly authorized adjustments are possible. Omit to permit only allow or reject.' },
+        }
+      : baseProperties,
   }
 }
 
@@ -77,15 +84,15 @@ function revisedArgs(args: Args, proposed: Args, permissions: Record<string, Adj
   return { ...args, ...proposed }
 }
 
-export function workerTool(tool: ToolDefinition, assignment: Assignment, listenerEnabled: boolean, review: Review): ToolDefinition {
-  const allowed = listenerEnabled ? adjustableFields[tool.name] : undefined
+export function workerTool(tool: ToolDefinition, assignment: Assignment, listenerEnabled: boolean, review: Review, preReview: boolean = true, postReview: boolean = true, preAdjustments: boolean = true): ToolDefinition {
+  const allowed = listenerEnabled && (preReview || postReview) ? adjustableFields[tool.name] : undefined
   const properties = (tool.parameters as { properties: Record<string, Field> }).properties
   const fields = Object.fromEntries((allowed ?? []).map(name => [name, properties[name]]))
   const timeoutMs = tool.timeoutMs ?? 1800000
   return {
     name: tool.name, description: tool.description,
     parameters: { type: 'object', additionalProperties: false, required: ['arguments'],
-      properties: { arguments: tool.parameters, ...(allowed ? { perception: perceptionSchema(fields) } : {}) } },
+      properties: { arguments: tool.parameters, ...(allowed ? { perception: perceptionSchema(fields, preAdjustments) } : {}) } },
     timeoutMs: allowed ? 3 * timeoutMs : timeoutMs,
     output: { schema: {}, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
     async execute(envelope, exec) {
@@ -96,29 +103,40 @@ export function workerTool(tool: ToolDefinition, assignment: Assignment, listene
       const initial = { tool: tool.name, original_arguments: args }
       if (typeof source !== 'string' || !source)
         return { ...initial, status: 'pre_failed', reason: 'No source/reference audio for pre-review. Generate directly and review the output separately.' }
-      const adjustments = perception.adjustments ?? {}
+      const adjustments = preAdjustments ? (perception.adjustments ?? {}) : {}
       const criteria = [...new Set([...assignment.acceptance_criteria, ...(perception.criteria ?? [])])]
-      const action = { ...initial, goal: assignment.task, constraints: assignment.constraints, adjustments }
+      const action = preAdjustments
+        ? { ...initial, goal: assignment.task, constraints: assignment.constraints, adjustments }
+        : { ...initial, goal: assignment.task, constraints: assignment.constraints }
       const listening = { question: perception.intent, criteria, start_seconds: perception.start_seconds, end_seconds: perception.end_seconds }
       const reference = args.reference_sample_id !== source ? args.reference_sample_id : undefined
-      let pre: Opinion
-      try {
-        pre = await review({ phase: 'pre', sample_id: source, reference_sample_id: reference, ...listening, action }, exec.signal)
-      } catch (error) {
-        exec.signal.throwIfAborted()
-        return { ...initial, status: 'pre_failed', reason: error instanceof Error ? error.message : String(error) }
+      let pre: Opinion | undefined
+      let finalArgs: Args = args
+      if (preReview) {
+        try {
+          pre = await review({ phase: 'pre', sample_id: source, reference_sample_id: reference, ...listening, action }, exec.signal)
+        } catch (error) {
+          exec.signal.throwIfAborted()
+          return { ...initial, status: 'pre_failed', reason: error instanceof Error ? error.message : String(error) }
+        }
+        if (!pre.qwen || pre.review_status === 'incomplete')
+          return { ...initial, listener: { pre }, status: 'pre_failed', reason: pre.moss_error ?? pre.qwen_error ?? 'The expert pre-check is incomplete.' }
+        const { decision, changes, reason } = pre.qwen
+        if (decision === 'reject') return { ...initial, listener: { pre }, status: 'rejected', reason }
+        if (!preAdjustments) {
+          if (decision !== 'allow' || (changes && Object.keys(changes).length > 0)) {
+            return { ...initial, listener: { pre }, status: 'rejected', reason: reason || 'Parameter adjustments are disabled; revise arguments in DeepSeek and retry.' }
+          }
+          finalArgs = args
+        } else {
+          try {
+            finalArgs = revisedArgs(args, changes, adjustments, fields)
+          } catch (error) {
+            return { ...initial, listener: { pre }, status: 'rejected', reason: error instanceof Error ? error.message : String(error) }
+          }
+        }
       }
-      const listener = { pre }
-      if (!pre.qwen || pre.review_status === 'incomplete')
-        return { ...initial, listener, status: 'pre_failed', reason: pre.moss_error ?? pre.qwen_error ?? 'The expert pre-check is incomplete.' }
-      const { decision, changes, reason } = pre.qwen
-      if (decision === 'reject') return { ...initial, listener, status: 'rejected', reason }
-      let finalArgs: Args
-      try {
-        finalArgs = revisedArgs(args, changes, adjustments, fields)
-      } catch (error) {
-        return { ...initial, listener, status: 'rejected', reason: error instanceof Error ? error.message : String(error) }
-      }
+      const listener = pre ? { pre } : {}
       const execution = { ...initial, final_arguments: finalArgs }
       let result
       try {
@@ -127,12 +145,15 @@ export function workerTool(tool: ToolDefinition, assignment: Assignment, listene
         exec.signal.throwIfAborted()
         return { ...execution, listener, status: 'tool_failed', reason: error instanceof Error ? error.message : String(error) }
       }
+      if (!postReview) {
+        return { ...execution, tool_result: result, status: 'executed', listener }
+      }
       try {
         const candidate = (result as Args).sample_id
         if (typeof candidate !== 'string' || !candidate) throw new Error('Selected candidate missing from tool result')
         const post = await review({ phase: 'post', sample_id: candidate, reference_sample_id: source, ...listening,
           action: { ...action, final_arguments: finalArgs, tool_result: result } }, exec.signal)
-        return { ...execution, tool_result: result, status: 'executed', listener: { pre, post } }
+        return { ...execution, tool_result: result, status: 'executed', listener: pre ? { pre, post } : { post } }
       } catch (error) {
         exec.signal.throwIfAborted()
         return { ...execution, tool_result: result, listener, status: 'post_failed', reason: error instanceof Error ? error.message : String(error) }

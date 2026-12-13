@@ -16,7 +16,7 @@ import uuid
 from speech_agent.models.clients import EngineError
 from speech_agent.models.remote import service_url, state_dir, http_call
 from speech_agent.models.host import model_settings
-from speech_agent.models.registry import model_names, get_model, enabled_engines
+from speech_agent.models.registry import model_names, get_model, enabled_engines, on_demand_engines, preloaded_engines
 
 
 def private_json(path, value):
@@ -278,7 +278,7 @@ def prepared_model_services(config, *, output=None):
     owned = []
     services = {}
     try:
-        for engine in enabled_engines(config):
+        for engine in preloaded_engines(config):
             status, record = _ready_service(config, engine, output)
             services[engine] = status
             if record:
@@ -319,7 +319,7 @@ def stop_service(config,engine):
 
 
 def models_command(config,action,engine=None):
-    selected=enabled_engines(config) if engine is None else model_names() if engine=='all' else (engine,)
+    selected=(preloaded_engines(config) if action=='start' else enabled_engines(config)) if engine is None else model_names() if engine=='all' else (engine,)
     if action == 'start':
         from speech_agent.configuration.loader import resolve_required_paths
         resolve_required_paths(config, selected)
@@ -327,3 +327,84 @@ def models_command(config,action,engine=None):
     services={name:operation(config,name) for name in selected}
     ok=all(s['phase'] in {'ready','unloaded','stopped'} for s in services.values())
     return {'ok':ok,'services':services}
+
+
+class OnDemandModelServices:
+    """Own at most one deferred service so colocated models can swap safely on a shared GPU."""
+    def __init__(self, config, *, output=None):
+        self.config = config
+        self.output = sys.stderr if output is None else output
+        self.allowed = frozenset(on_demand_engines(config))
+        self._active = None
+        import threading
+        self._lock = threading.RLock()
+
+    def activate(self, engine):
+        if engine not in self.allowed:
+            return None
+        with self._lock:
+            if self._active is not None and self._active[0] == engine:
+                status = service_status(self.config, engine)
+                if status['phase'] not in {'stopped', 'unreachable'}:
+                    return status
+                self._active = None
+            self._stop_active()
+            status, record = _ready_service(self.config, engine, self.output)
+            if record is None:
+                raise EngineError(
+                    f'{engine} is configured on demand but its service is externally owned; '
+                    f'stop it before running the shared-GPU task')
+            self._active = (engine, record)
+            return status
+
+    def _stop_active(self):
+        if self._active is None:
+            return
+        engine, record = self._active
+        _stop_owned(self.config, engine, record)
+        self._active = None
+
+    def close(self):
+        with self._lock:
+            self._stop_active()
+
+
+@contextmanager
+def queued_model_service(config, engine, cancelled):
+    """Cross-process exclusive lock for shared-GPU on-demand engines.
+
+    Keeps the active engine warm across consecutive requests of the same engine,
+    and cleanly stops any other on-demand engine before swapping.
+    """
+    directory = state_dir(config)
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with os.fdopen(os.open(directory / 'on-demand-gpu.lock', os.O_CREAT | os.O_RDWR, 0o600), 'a') as lock:
+        waiting = False
+        while not cancelled.is_set():
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not waiting:
+                    print(f'[{engine}] waiting for shared GPU queue', file=sys.stderr, flush=True)
+                    waiting = True
+                cancelled.wait(0.1)
+        if cancelled.is_set():
+            raise EngineError('Model request cancelled while waiting for shared GPU')
+        try:
+            for deferred in on_demand_engines(config):
+                if deferred == engine:
+                    continue
+                existing = read_record(directory, deferred)
+                if existing and alive(existing):
+                    print(f'[{engine}] swapping out {deferred} on shared GPU', file=sys.stderr, flush=True)
+                    stop_service(config, deferred)
+            _ready_service(config, engine, sys.stderr)
+            if cancelled.is_set():
+                raise EngineError('Model request cancelled before inference')
+            yield
+        finally:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            except OSError:
+                pass

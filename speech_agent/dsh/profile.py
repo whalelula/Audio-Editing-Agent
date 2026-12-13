@@ -94,12 +94,31 @@ def build_profile(source: Path, model: str, config: dict) -> list[dict]:
         for plugin, data in audio_plugins.items()
     ]
     qwen = resolve_qwen(config.get('qwen', {}))
+    experts = loop.get('experts', {})
+    staged_planning = loop.get('staged_planning', True)
+    grounding_skills = loop.get('grounding_skills', False)
+    if not staged_planning:
+        router_preset = 'sound-router-pure'
+        worker_preset = 'sound-worker-pure'
+    elif grounding_skills:
+        router_preset = 'sound-router-grounded'
+        worker_preset = 'sound-worker-grounded'
+    else:
+        router_preset = 'sound-router'
+        worker_preset = 'sound-worker'
     patches.append({'id': 'session-control', 'disabled': False,
         'inject': ['agentPresets', 'tools', 'llm', 'speechTaskContextReady',
                    *(READY_SERVICES[key] for key in audio_plugins)],
         'config': {'loop': {
-            'routerPreset': 'sound-router', 'workerPreset': 'sound-worker', 'delegateTool': 'delegate_audio_edit',
+            'routerPreset': router_preset, 'workerPreset': worker_preset, 'delegateTool': 'delegate_audio_edit',
             'routerTools': list(router_tools), 'workerTools': list(worker_tools), 'maxSteps': loop['max_steps'],
+            'preReview': experts.get('pre_review', True),
+            'postReview': experts.get('post_review', True),
+            'preAdjustments': experts.get('pre_adjustments', True),
+            'stagedPlanning': staged_planning,
+            'passOriginalRequest': loop.get('pass_original_request', False),
+            'requireListenBeforeEdit': loop.get('require_listen_before_edit', False),
+            'readonlyInspectWorker': loop.get('readonly_inspect_worker', False),
             'qwen': {'timeoutMs': int(qwen['timeout_seconds'] * 1000)},
         }}})
     return [{'insert': rows}, *patches]

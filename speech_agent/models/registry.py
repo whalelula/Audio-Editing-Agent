@@ -341,3 +341,19 @@ register_model(ModelSpec(
         module='configuration_moss_transcribe_diarize', source_paths=('.',)),
     enabled_by_default=False,
 ))
+
+
+def on_demand_engines(config):
+    values = config.get('model_services', {}).get('on_demand', [])
+    if not isinstance(values, list) or any(not isinstance(v, str) or v not in MODELS for v in values) or len(set(values)) != len(values):
+        raise ValueError('model_services.on_demand must list distinct known engine names')
+    enabled = set(enabled_engines(config))
+    extra = [v for v in values if v not in enabled]
+    if extra:
+        raise ValueError('model_services.on_demand must be a subset of model_services.enabled: ' + ', '.join(extra))
+    return tuple(values)
+
+
+def preloaded_engines(config):
+    deferred = set(on_demand_engines(config))
+    return tuple(engine for engine in enabled_engines(config) if engine not in deferred)

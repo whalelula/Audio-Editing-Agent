@@ -16,6 +16,13 @@ export interface LoopConfig {
   routerTools: string[]
   workerTools: string[]
   maxSteps: number
+  preReview?: boolean
+  postReview?: boolean
+  preAdjustments?: boolean
+  stagedPlanning?: boolean
+  passOriginalRequest?: boolean
+  requireListenBeforeEdit?: boolean
+  readonlyInspectWorker?: boolean
   qwen: { timeoutMs: number }
 }
 interface Delegation { task: string; input_ids: string[]; transcript_input_ids?: string[]; constraints?: string[]; require_listener?: boolean; acceptance_criteria?: string[] }
@@ -36,21 +43,52 @@ async function backend(route: string, data: object, signal: AbortSignal): Promis
   return response
 }
 
-export function installDelegation(ctx: Context, config: LoopConfig, workers: Map<string, AudioIdentity>) {
+export interface GroundingState {
+  getSourceIds(rootId: SessionId): ReadonlySet<string>
+  registerSourceIds(rootId: SessionId, ids: Iterable<string>): void
+  getHeardSourceIds(rootId: SessionId): ReadonlySet<string>
+  markHeard(rootId: SessionId, ids: Iterable<string>): void
+}
+
+const SOURCE_MODIFYING_MODEL_TOOLS = new Set([
+  'sam-separation-tool',
+  'ACEStep-separate-tool',
+  'AuK-edit-tool',
+  'StableAudio-edit-tool',
+  'ACEStep-edit-tool',
+])
+
+const READONLY_INSPECT_TOOLS = new Set([
+  'skill',
+  'ask_listener_experts',
+  'moss_transcribe',
+  'run_python',
+])
+
+export function installDelegation(ctx: Context, config: LoopConfig, workers: Map<string, AudioIdentity>, getOriginalUserRequests?: (rootId: SessionId) => readonly string[], grounding?: GroundingState) {
   if (!Number.isSafeInteger(config.maxSteps) || config.maxSteps < 1) throw new Error('maxSteps must be a positive integer')
   if (config.workerTools.includes(config.delegateTool))
     throw new Error('The delegation tool cannot be a worker capability')
-  ctx.tools.register({
-    name: config.delegateTool,
-    description: 'Delegate a complete model-assisted audio task to one private DeepSeek worker session. It runs project tools and can request a Listener Expert check before and after an eligible model action. For an audio description, comparison, acceptance check or evaluation, require Listener Expert evidence (MOSS-Audio\'s observations and Qwen\'s assessment). Use require_listener for a text answer about existing audio and acceptance_criteria for new audio that needs acceptance. Other work such as formal transcription, generation or editing can proceed without experts unless it includes one of these checks. Read status, artifact_ids, conclusion and listener_reviews. Incomplete handoffs may include the original candidate WAV for inspection or another listening check. Use each sample\'s acceptance verdict when deciding adoption. For requested transcripts also read the returned MOSS segments alongside any audio-checked corrections in the conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.',
-    parameters: { type: 'object', properties: {
+  const staged = config.stagedPlanning !== false
+  const delegateDescription = staged
+    ? 'Delegate a complete model-assisted audio task to one private DeepSeek worker session. It runs project tools and can request a Listener Expert check before and after an eligible model action. For an audio description, comparison, acceptance check or evaluation, require Listener Expert evidence (MOSS-Audio\'s observations and Qwen\'s assessment). Use require_listener for a text answer about existing audio and acceptance_criteria for new audio that needs acceptance. Other work such as formal transcription, generation or editing can proceed without experts unless it includes one of these checks. Read status, artifact_ids, conclusion and listener_reviews. Incomplete handoffs may include the original candidate WAV for inspection or another listening check. Use each sample\'s acceptance verdict when deciding adoption. For requested transcripts also read the returned MOSS segments alongside any audio-checked corrections in the conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.'
+    : 'Delegate an audio task to one private DeepSeek worker session. It runs project tools in its own workspace and returns status, artifact_ids and conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.'
+  const delegateProperties = staged ? {
       task: { type: 'string', minLength: 1, description: 'Specify the goal, source/reference roles and desired deliverable. Match audio1, audio2 and their IDs using attachment_sample_ids. The user instruction determines each attachment\'s role. For a text evaluation of existing audio, include the audible conditions here.' },
       input_ids: { ...strList, description: 'Exact published sample IDs for all sources and references this worker needs. A fresh delegation has its own workspace.' },
       constraints: { ...strList, description: 'Requirements to preserve, operation order and requested controls.' },
       acceptance_criteria: { ...strList, description: 'Audible acceptance conditions for a new audio deliverable. The Listener Expert must review each final candidate using these exact conditions. Leave empty for a text-only result.' },
       transcript_input_ids: { ...strList, description: 'Subset of input_ids requiring formal MOSS transcription. Omit for a listening description unless a transcript is also needed.' },
       require_listener: { type: 'boolean', description: 'Set true for listening descriptions, comparisons, acceptance checks or evaluations of supplied audio. MOSS-Audio and Qwen3-Omni hear the same audio intervals. Qwen grounds its assessment in the original MOSS report and the task. If listeners disagree on an edit position, require a separate replay of each candidate interval with the same neutral question. Nonempty acceptance_criteria already require this on each new audio deliverable.' },
-    }, required: ['task', 'input_ids'], additionalProperties: false },
+    } : {
+      task: { type: 'string', minLength: 1, description: 'Specify the goal, source/reference roles and desired deliverable. Match audio1, audio2 and their IDs using attachment_sample_ids.' },
+      input_ids: { ...strList, description: 'Exact published sample IDs for all sources and references this worker needs. A fresh delegation has its own workspace.' },
+      constraints: { ...strList, description: 'Optional requirements or controls to preserve.' },
+    }
+  ctx.tools.register({
+    name: config.delegateTool,
+    description: delegateDescription,
+    parameters: { type: 'object', properties: delegateProperties, required: ['task', 'input_ids'], additionalProperties: false },
     timeoutMs: Number(process.env.SPEECH_AGENT_TOOL_TIMEOUT_MS ?? 1800000),
     output: { schema: {}, render(_args, value) { return [{ type: 'text', text: JSON.stringify(value) }] } },
     async execute(args, exec) {
@@ -59,10 +97,33 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
       const requested = args as Delegation
       const spec = { ...requested, constraints: requested.constraints ?? [],
         acceptance_criteria: requested.acceptance_criteria ?? [] }
+      const rootSessionId = root.root_id as SessionId
+      const isReadOnlyInspection = spec.acceptance_criteria.length === 0 && (Boolean(spec.require_listener) || Boolean(spec.transcript_input_ids?.length))
+      const unheardBeforeOpen = (grounding && spec.input_ids.length > 0)
+        ? (() => {
+            const sources = grounding.getSourceIds(rootSessionId)
+            const heard = grounding.getHeardSourceIds(rootSessionId)
+            return spec.input_ids.filter(id => sources.has(id) && !heard.has(id))
+          })()
+        : []
+      const hasUnheardSource = unheardBeforeOpen.length > 0
+      if (config.requireListenBeforeEdit && hasUnheardSource && !isReadOnlyInspection) {
+        return {
+          status: 'failure',
+          artifact_ids: [],
+          conclusion:
+            `Uninspected source sample(s): ${JSON.stringify(unheardBeforeOpen)}. ` +
+            `Run a read-only listening delegation first (require_listener=true, empty acceptance_criteria) ` +
+            `so the worker completes an open-ended ask_listener_experts call (without criteria, non-incomplete) before issuing an edit delegation.`,
+        }
+      }
       const sessionId = ('session-'+randomUUID()) as SessionId
       const identity = Object.freeze({ root_id: root.root_id, generation: root.generation, agent_id: sessionId, call_id: exec.callId })
       const open = await backend('open', { ...spec, ...identity }, exec.signal)
       const { input_ids, attachment_sample_ids } = await open.json() as { input_ids: string[]; attachment_sample_ids: Record<string, string> }
+      if (grounding && attachment_sample_ids) {
+        grounding.registerSourceIds(rootSessionId, Object.values(attachment_sample_ids))
+      }
       workers.set(sessionId, identity)
       let delivery: Report | undefined
       let result: Report
@@ -73,8 +134,13 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
           signal: exec.signal, meta: { cwd: process.cwd(), agentPreset: config.workerPreset },
           setup: async scope => {
             await ctx.agentPresets.mount(scope, config.workerPreset)
+            const readonlyMode = Boolean(config.readonlyInspectWorker && isReadOnlyInspection && hasUnheardSource)
+            const effectiveWorkerTools = readonlyMode
+              ? config.workerTools.filter(name => READONLY_INSPECT_TOOLS.has(name))
+              : config.workerTools
+            const effectiveMaxSteps = readonlyMode ? Math.min(config.maxSteps, 20) : config.maxSteps
             scope.on('agent/pre-step', ({ step }, next) => {
-              if (step > config.maxSteps) throw new Error(`Worker exhausted its ${config.maxSteps}-step budget`)
+              if (step > effectiveMaxSteps) throw new Error(`Worker exhausted its ${effectiveMaxSteps}-step budget`)
               return next()
             })
             scope.tools.guard(({ agent }) => {
@@ -82,16 +148,56 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
               if (last && last.data.message.content.filter(block => block.type === 'tool-call').length > 1)
                 return 'None of the tool calls in this response ran. Retry with one tool call and wait for its result before sending another.'
             })
-            for (const name of config.workerTools) {
+            for (const name of effectiveWorkerTools) {
               if (name === 'skill') continue
               const tool = ctx.tools.get(name)
               if (!tool) throw new Error('Missing configured worker tool: ' + name)
-              scope.tools.register(workerTool(tool, spec, config.workerTools.includes('ask_listener_experts'), async (request, signal) => {
+              const wrapped = workerTool(tool, spec, config.workerTools.includes('ask_listener_experts'), async (request, signal) => {
                 const response = await backend('review', { ...request, ...identity }, signal)
                 return response.json()
-              }))
+              }, config.preReview !== false, config.postReview !== false, config.preAdjustments !== false)
+              if (config.requireListenBeforeEdit && grounding && name === 'ask_listener_experts') {
+                scope.tools.register({
+                  ...wrapped,
+                  async execute(envelope, toolExec) {
+                    const env = envelope as { arguments?: Record<string, unknown> }
+                    const rawArgs = env?.arguments ?? {}
+                    const effectiveArgs = readonlyMode && 'criteria' in rawArgs
+                      ? Object.fromEntries(Object.entries(rawArgs).filter(([k]) => k !== 'criteria'))
+                      : rawArgs
+                    const effectiveEnvelope = effectiveArgs === rawArgs ? envelope : { ...env, arguments: effectiveArgs }
+                    const hasCriteria = Array.isArray(effectiveArgs.criteria) && effectiveArgs.criteria.length > 0
+                    const res = await wrapped.execute(effectiveEnvelope, toolExec)
+                    const status = (res as { review_status?: string } | null)?.review_status
+                    if (!hasCriteria && res && typeof res === 'object' && status !== 'incomplete') {
+                      const heardIds: string[] = []
+                      if (typeof effectiveArgs.sample_id === 'string' && effectiveArgs.sample_id) heardIds.push(effectiveArgs.sample_id)
+                      if (typeof effectiveArgs.reference_sample_id === 'string' && effectiveArgs.reference_sample_id) heardIds.push(effectiveArgs.reference_sample_id)
+                      if (heardIds.length) grounding.markHeard(rootSessionId, heardIds)
+                    }
+                    return res
+                  },
+                })
+              } else if (config.requireListenBeforeEdit && grounding && SOURCE_MODIFYING_MODEL_TOOLS.has(name)) {
+                scope.tools.register({
+                  ...wrapped,
+                  async execute(envelope, toolExec) {
+                    const args = (envelope as { arguments?: Record<string, unknown> })?.arguments ?? {}
+                    const sources = grounding.getSourceIds(rootSessionId)
+                    const heard = grounding.getHeardSourceIds(rootSessionId)
+                    const candidateIds = [args.sample_id, args.reference_sample_id].filter((v): v is string => typeof v === 'string' && Boolean(v))
+                    const unheard = candidateIds.filter(id => sources.has(id) && !heard.has(id))
+                    if (unheard.length > 0) {
+                      throw new Error(`Source sample(s) ${JSON.stringify(unheard)} have not had an open-ended listen yet. Call ask_listener_experts without criteria on the source audio first.`)
+                    }
+                    return wrapped.execute(envelope, toolExec)
+                  },
+                })
+              } else {
+                scope.tools.register(wrapped)
+              }
             }
-            scope.tools.register(defineTool({
+            if (!readonlyMode) scope.tools.register(defineTool({
               name: 'deliver_worker_audio',
               description: 'End this delegation by returning the selected new audio samples and a summary to the router. Include the evidence and any missing assessment. Returning a candidate for listening does not certify acceptance. Call alone.',
               parameters: {
@@ -119,7 +225,7 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
               },
             }))
             // The native skill reader keeps its own schema and resolves this worker's preset.
-            scope.tools.restrict({ allow: config.workerTools.filter(name => name === 'skill') })
+            scope.tools.restrict({ allow: effectiveWorkerTools.filter(name => name === 'skill') })
           },
         })
         const agent = handle.agent
@@ -127,8 +233,19 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
         exec.signal.addEventListener('abort', cancel, { once: true })
         try {
           exec.signal.throwIfAborted()
+          const originalRequests = config.passOriginalRequest
+            ? (getOriginalUserRequests?.(root.root_id as SessionId) ?? [])
+            : []
+          const currentOriginal = originalRequests.length ? originalRequests[originalRequests.length - 1] : undefined
+          const priorOriginals = originalRequests.length > 1 ? originalRequests.slice(0, -1) : []
           const brief = [
-            spec.task,
+            ...(currentOriginal
+              ? [
+                  'original_user_request (read-only, verbatim from user; authoritative over router assumptions if audio evidence conflicts): ' + JSON.stringify(currentOriginal),
+                  ...(priorOriginals.length ? ['prior_user_requests (read-only, earlier turns in chronological order): ' + JSON.stringify(priorOriginals)] : []),
+                  'router_brief:\n' + spec.task,
+                ]
+              : [spec.task]),
             'input_ids: '+JSON.stringify(input_ids),
             'attachment_sample_ids (user attachment labels): '+JSON.stringify(attachment_sample_ids),
             ...(spec.constraints.length ? ['Constraints: '+JSON.stringify(spec.constraints)] : []),

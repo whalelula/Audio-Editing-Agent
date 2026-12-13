@@ -9,12 +9,13 @@ import type {} from '@deepseek-ai/dsh-skill'
 export const inject = ['skills', 'systemPrompt']
 interface Config {
   role: 'router' | 'worker'
+  personaFile?: string
   skills: { name: string; file: string; description: string }[]
 }
-export async function apply(ctx: Context, { role, skills }: Config) {
+export async function apply(ctx: Context, { role, personaFile = 'persona.md', skills }: Config) {
   const directory = new URL(`../../roles/${role}/`, import.meta.url)
   const resource = (file: string) => readFile(new URL(file, directory), 'utf8')
-  const [persona, ...contents] = await Promise.all([resource('persona.md'), ...skills.map(skill => resource(skill.file))])
+  const [persona, ...contents] = await Promise.all([resource(personaFile), ...skills.map(skill => resource(skill.file))])
   for (const [index, { name, description }] of skills.entries()) {
     ctx.skills.register({ name, description, source: 'bundled', content: contents[index] })
   }

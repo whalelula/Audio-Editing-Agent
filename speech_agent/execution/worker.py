@@ -70,6 +70,9 @@ class WorkerCall:
         self.listener_enabled = 'ask_listener_experts' in available_tools
         self.transcript_input_ids = transcript_input_ids
         self.transcript_failures = {}
+        loop_cfg = parent.config.get('loop', {})
+        self.delivery_gate = loop_cfg.get('delivery_gate', True)
+        self.require_moss_for_auk = loop_cfg.get('require_moss_for_auk', True)
         self.criteria = acceptance_criteria
         self.require_listener = require_listener
         self.has_execution_evidence = False
@@ -81,7 +84,7 @@ class WorkerCall:
     def tool(self, name, arguments):
         if name not in self.available_tools:
             raise ValueError(f'Tool is unavailable in the worker: {name}')
-        if name in {'AuK-edit-tool', 'AuK-generate-tool'}:
+        if self.require_moss_for_auk and name in {'AuK-edit-tool', 'AuK-generate-tool'}:
             source = arguments.get('sample_id') or arguments.get('reference_sample_id')
             if source:
                 evidence = self._moss_transcript(source)
@@ -219,7 +222,7 @@ class WorkerCall:
             if qwen is not None:
                 feedback = (dict(judgment=qwen['acceptance'], evidence=qwen['evaluation'])
                             if criteria else dict(description=qwen['evaluation']))
-                opinions.append(dict(expert='qwen', model=qwen['model'], auditory_source='moss', **feedback))
+                opinions.append(dict(expert='qwen', model=qwen['model'], auditory_source=qwen.get('auditory_source', 'moss'), **feedback))
             for opinion in opinions:
                 if result['review_status'] == 'incomplete':
                     # The original partial generation remains in the listener result, without review credit.
@@ -229,10 +232,20 @@ class WorkerCall:
                     context.record_review(record)
                 else:
                     context.record_observation(record | {'observation_id': new_id('observation'), 'kind': 'description'})
-        self.has_execution_evidence = had_execution_evidence or (phase != 'pre' and bool(result['reviews']))
+        self.has_execution_evidence = had_execution_evidence or (
+            phase != 'pre' and result['review_status'] != 'incomplete'
+            and (bool(result['reviews']) or result['qwen'] is not None)
+        )
         return result
 
     def _delivery_reviews(self, artifact_ids, *, recovery):
+        if not self.delivery_gate:
+            reports = []
+            for sid in artifact_ids or self.executor.context.state['input_ids']:
+                rounds = [item for item in self.listener_results if item['phase'] != 'pre' and item['sample_id'] == sid]
+                if rounds:
+                    reports.append(rounds[-1])
+            return reports
         required = set(self.criteria)
         needs_review = bool(required or self.require_listener)
         if required and not artifact_ids and not recovery:
@@ -284,7 +297,7 @@ class WorkerCall:
             reports = self._delivery_reviews(artifact_ids, recovery=False)
             if not self.has_execution_evidence:
                 raise ValueError('A successful worker needs actual audio input or a successful tool result')
-            if any(report['review_status'] == 'incomplete' for report in reports):
+            if self.delivery_gate and any(report['review_status'] == 'incomplete' for report in reports):
                 status = 'incomplete'
         elif status == 'incomplete':
             reports = self._delivery_reviews(artifact_ids, recovery=True)
