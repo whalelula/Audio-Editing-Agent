@@ -10,7 +10,7 @@ Before an AuK speech edit, obtain this evidence for its source. Before voice-ref
 
 ## Segment boundaries and verification
 
-Treat MOSS-Transcribe-Diarize `segments` as coarse speaker-turn chunks, not exact lyric-line, clause, or word-level cut points. A single segment often merges multiple consecutive lyric lines or clauses (for example, two short sung lines grouped into one turn).
+Treat MOSS-Transcribe-Diarize `segments` as coarse speaker-turn chunks rather than fine-grained sentence, lyric-line, clause, or word boundaries. A single returned turn often merges multiple consecutive clauses, sentences, or sung lines.
 
-- For **music/lyric localization or trimming** (e.g. "first two lyric lines", "extract one chorus line"), do not treat the MOSS segment count as the lyric-line count. Cross-check by separating vocals (`sam-separation-tool` with `singing vocals`) and/or asking `ask_listener_experts` on narrow windows around candidate cut points before trimming.
-- **No-op / full-duration sanity check:** When the task asks to trim or extract a subset of the recording (such as specific lyric lines or a phrase), if the interval inferred from MOSS segments covers almost the entire source (for example >= 95% of source duration), do not deliver the uncropped source audio. Treat that as a coarse-segmentation warning and re-verify the true boundaries with vocal separation and targeted listening.
+- **Sub-turn localization and trimming:** Whenever the task depends on fine-grained verbal or musical boundaries (clause, phrase, or lyric-line cuts), do not rely on the MOSS segment count or turn boundaries alone. Cross-check candidate boundaries with narrow-window `ask_listener_experts` checks, and on music/accompanied recordings separate the vocal stem (`sam-separation-tool`) when accompaniment obscures vocal phrasing.
+- **Full-coverage sanity check:** When the task requires extracting or trimming a subset of a recording, if the interval inferred from MOSS segments covers almost the entire source duration, treat that as a likely coarse-segmentation artifact rather than a valid cut; re-verify the actual boundaries before delivering.
