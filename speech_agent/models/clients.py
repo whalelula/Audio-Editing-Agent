@@ -307,11 +307,14 @@ class EngineManager:
             'instruction':instruction,'output_dir':output,'operation':operation,'seed':seed,**arguments,
         })
 
-    def moss_transcribe(self, source_path: str, output_dir: str) -> dict:
-        return self._request('moss_transcribe', {
+    def moss_transcribe(self, source_path: str, output_dir: str, *, tolerant: bool = False) -> dict:
+        payload = {
             'op': 'transcribe', 'source_path': str(Path(source_path).resolve()),
             'output_dir': str(Path(output_dir).resolve()),
-        })
+        }
+        if tolerant:
+            payload['tolerant'] = True
+        return self._request('moss_transcribe', payload)
 
     def music_transcribe(self, source_path: str, output_dir: str,
                          instruments: list[str] | None = None) -> dict:

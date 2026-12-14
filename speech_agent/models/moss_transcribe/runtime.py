@@ -15,27 +15,90 @@ _SEGMENT = re.compile(
 )
 
 
-def parse_segments(raw_text, duration):
-    """Consume the entire decoded answer, including adjacent or overlapping turns."""
+_TOLERANT_TURN = re.compile(
+    rf"\[({_SECONDS})(?:\s*,\s*({_SECONDS}))?\]\s*\[(S[0-9]+)\](.*?)(?=\[(?:{_SECONDS})\s*(?:,\s*(?:{_SECONDS})\s*)?\]\s*\[S[0-9]+\]|\Z)",
+    re.DOTALL,
+)
+_TRAILING_END = re.compile(rf"\[({_SECONDS})\]\s*$")
+_ONLY_TIMESTAMP = re.compile(r"^[\s\[\]0-9:.,-]+$")
+
+
+def _parse_segments_tolerant(raw_text, duration):
+    """Best-effort recovery for slightly malformed MOSS output when moss_tolerant_parse is enabled."""
+    raw_turns = []
+    for match in _TOLERANT_TURN.finditer(raw_text):
+        start_s, inline_end_s, speaker, body = match.groups()
+        start = float(start_s)
+        end = float(inline_end_s) if inline_end_s is not None else None
+        approx = inline_end_s is not None
+        end_m = _TRAILING_END.search(body)
+        if end_m:
+            end = float(end_m.group(1))
+            body = body[:end_m.start()]
+        words = re.sub(r"\[S[0-9]+\]", "", body).strip()
+        if not words or _ONLY_TIMESTAMP.match(words):
+            continue
+        if end is not None and end <= start:
+            # Drop degenerate zero/negative-length hallucinations like [0, 0]
+            if inline_end_s is not None:
+                continue
+            end = None
+            approx = True
+        raw_turns.append((start, end, speaker, words, approx))
+
     segments = []
-    pos = 0
-    while pos < len(raw_text):
-        match = _SEGMENT.match(raw_text, pos)
-        if not match:
-            raise InvalidModelOutput(f"Invalid MOSS segment at character {pos}: {raw_text!r}")
-        start, speaker, words, end = match.groups()
-        start, end, words = float(start), float(end), words.strip()
-        if not words or re.search(r"\[S[0-9]+\]", words):
-            raise InvalidModelOutput(f"Missing speech or unpaired speaker label at character {pos}: {raw_text!r}")
-        if not 0 <= start < end <= duration:
-            raise InvalidModelOutput(f"Invalid segment times for {duration:g}s of audio: {raw_text!r}")
+    for idx, (start, end, speaker, words, approx) in enumerate(raw_turns):
+        if start < 0:
+            start = 0.0
+            approx = True
+        if start >= duration:
+            continue
+        if end is None:
+            next_start = raw_turns[idx + 1][0] if idx + 1 < len(raw_turns) else duration
+            end = min(duration, next_start if next_start > start else duration)
+            approx = True
+        elif end > duration:
+            end = duration
+            approx = True
+        if not (0 <= start < end <= duration):
+            continue
         if segments and start < segments[-1]["start_seconds"]:
-            raise InvalidModelOutput(f"Segment start times are out of order: {raw_text!r}")
-        segments.append(dict(speaker=speaker, start_seconds=start, end_seconds=end, text=words))
-        pos = match.end()
+            continue
+        seg = dict(speaker=speaker, start_seconds=start, end_seconds=end, text=words)
+        if approx:
+            seg["approximate"] = True
+        segments.append(seg)
     if not segments:
-        raise InvalidModelOutput(f"No MOSS segments in the generated text: {raw_text!r}")
+        raise InvalidModelOutput(f"No valid MOSS segments in tolerant parse for {duration:g}s audio: {raw_text!r}")
     return segments
+
+
+def parse_segments(raw_text, duration, *, tolerant=False):
+    """Consume the entire decoded answer, including adjacent or overlapping turns."""
+    try:
+        segments = []
+        pos = 0
+        while pos < len(raw_text):
+            match = _SEGMENT.match(raw_text, pos)
+            if not match:
+                raise InvalidModelOutput(f"Invalid MOSS segment at character {pos}: {raw_text!r}")
+            start, speaker, words, end = match.groups()
+            start, end, words = float(start), float(end), words.strip()
+            if not words or re.search(r"\[S[0-9]+\]", words):
+                raise InvalidModelOutput(f"Missing speech or unpaired speaker label at character {pos}: {raw_text!r}")
+            if not 0 <= start < end <= duration:
+                raise InvalidModelOutput(f"Invalid segment times for {duration:g}s of audio: {raw_text!r}")
+            if segments and start < segments[-1]["start_seconds"]:
+                raise InvalidModelOutput(f"Segment start times are out of order: {raw_text!r}")
+            segments.append(dict(speaker=speaker, start_seconds=start, end_seconds=end, text=words))
+            pos = match.end()
+        if not segments:
+            raise InvalidModelOutput(f"No MOSS segments in the generated text: {raw_text!r}")
+        return segments
+    except InvalidModelOutput:
+        if not tolerant:
+            raise
+        return _parse_segments_tolerant(raw_text, duration)
 
 
 def prepare_audio(path, target_rate):
@@ -93,6 +156,7 @@ class MossTranscribeRuntime:
         if not len(tokens) or tokens[-1].item() != self.model.generation_config.eos_token_id:
             raise InvalidModelOutput(f"MOSS generation ended without EOS after {len(tokens)} tokens "
                                      f"(max_new_tokens={limit}): {raw_text!r}")
-        return dict(model=MODEL_NAME, raw_text=raw_text, segments=parse_segments(raw_text, duration),
+        tolerant = bool(request.get("tolerant", False))
+        return dict(model=MODEL_NAME, raw_text=raw_text, segments=parse_segments(raw_text, duration, tolerant=tolerant),
                     audio_seconds=duration, parameters=dict(parameters, checkpoint=self.config["checkpoint"],
                     device=str(device), prompt=PROMPT, max_new_tokens=limit, generated_tokens=len(tokens)))

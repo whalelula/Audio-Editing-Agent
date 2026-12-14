@@ -1,5 +1,6 @@
 """Capability-limited service for audio tools and explicit task control."""
 from __future__ import annotations
+import re
 
 import copy
 import math
@@ -260,13 +261,36 @@ class ToolExecutor:
         path, duration, identity = self.audio_sources.resolve(sample_id, render_id)
         self.context.consume_engine_call('moss_transcribe', sample_id or render_id,
                                         self.config.get('limits', {}).get('max_engine_calls', 6))
-        result = self.engines.moss_transcribe(path, str(self.output_directory))
+        loop_cfg = self.config.get('loop', {})
+        tolerant = bool(loop_cfg.get('moss_tolerant_parse', False))
+        result = (
+            self.engines.moss_transcribe(path, str(self.output_directory), tolerant=True)
+            if tolerant else
+            self.engines.moss_transcribe(path, str(self.output_directory))
+        )
         if result['model'] != MODEL_NAME or result['audio_seconds'] != duration:
             raise ValueError('MOSS transcription must cover the supplied recording with MOSS-Transcribe-Diarize')
-        if result['segments'] != parse_segments(result['raw_text'], duration):
+        if result['segments'] != parse_segments(result['raw_text'], duration, tolerant=tolerant):
             raise ValueError('MOSS transcript segments differ from its decoded response')
         record = dict(result, **identity, observation_id=new_id('observation'),
                       kind='speaker_transcript')
+        if loop_cfg.get('transcript_boundary_guard', False):
+            segs = result.get('segments') or []
+            covered = sum(max(0.0, s['end_seconds'] - s['start_seconds']) for s in segs)
+            has_multi_clause = any(bool(re.search(r'[,;.!?。，；！？]\s*\S', s.get('text', ''))) for s in segs)
+            near_full_coarse = (len(segs) <= 2 and duration > 0 and (covered / duration) >= 0.85)
+            if has_multi_clause or near_full_coarse:
+                record['coarse_segmentation_warning'] = True
+                record['boundary_note'] = (
+                    'MOSS segments are coarse speaker turns, not lyric-line or word-level cut points. '
+                    'Detected multi-clause or near-full-duration segments; do not use segment count as '
+                    'lyric-line count or deliver an uncropped source without vocal separation / narrow-window listening.'
+                )
+            else:
+                record['boundary_note'] = (
+                    'MOSS segments are coarse speaker turns, not lyric-line or word-level cut points; '
+                    'verify exact cut boundaries with listening or vocal separation before trimming.'
+                )
         self.context.record_observation(record)
         return record
 

@@ -9,6 +9,7 @@
         sound-worker-pure: operating-audio-worker
         sound-router-grounded: using-sound-editing-superpowers
         sound-worker-grounded: operating-audio-worker
+        sound-worker-grounded-v2: operating-audio-worker
   - id: presets
     name: '@deepseek-ai/dsh-agent-preset-registry'
     config:
@@ -138,6 +139,37 @@
           - name: transcribing-speech
             file: transcribing-speech.md
             description: Produce a formal speech transcript using the configured transcription tool.
+          - name: generating-audio
+            file: generating-audio.md
+            description: Generate a candidate from a brief and its supplied references.
+          - name: editing-audio
+            file: editing-audio-grounded.md
+            description: Edit sources and arrange or render the intended candidate.
+          - name: reviewing-audio
+            file: reviewing-audio.md
+            description: Assess the requested change and protected material using the candidate's Listener Expert review.
+  - id: sound-worker-grounded-v2
+    name: '@deepseek-ai/dsh-agent-preset'
+    config:
+      id: sound-worker-grounded-v2
+      plugins:
+      - id: instructions
+        name: dsh-sound-editing/role
+        config:
+          role: worker
+          skills:
+          - name: operating-audio-worker
+            file: skill-grounded.md
+            description: Choose tools and verify or publish the result of one private delegation.
+          - name: using-listener-expert
+            file: using-listener-expert-grounded.md
+            description: Choose integrated listening for a model action, standalone listening for a judgment, or Python for a measured edit.
+          - name: describing-audio
+            file: describing-audio.md
+            description: Describe audible events using the selected recording and the Listener Expert assessment.
+          - name: transcribing-speech
+            file: transcribing-speech-guarded.md
+            description: Produce a formal speech transcript using the configured transcription tool with coarse-segment boundary checks.
           - name: generating-audio
             file: generating-audio.md
             description: Generate a candidate from a brief and its supplied references.

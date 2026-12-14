@@ -102,7 +102,7 @@ def build_profile(source: Path, model: str, config: dict) -> list[dict]:
         worker_preset = 'sound-worker-pure'
     elif grounding_skills:
         router_preset = 'sound-router-grounded'
-        worker_preset = 'sound-worker-grounded'
+        worker_preset = 'sound-worker-grounded-v2' if loop.get('transcript_boundary_guard', False) else 'sound-worker-grounded'
     else:
         router_preset = 'sound-router'
         worker_preset = 'sound-worker'
