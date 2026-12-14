@@ -330,7 +330,7 @@ register_model(ModelSpec(
 register_model(ModelSpec(
     name='moss_transcribe', runtime='speech_agent.models.moss_transcribe.runtime:MossTranscribeRuntime',
     validation=ValidationSpec('speech_agent.models.moss_transcribe.validation:validate', requires_audio=True),
-    operation='transcribe', port=18008, arguments=frozenset(),
+    operation='transcribe', port=18008, arguments=frozenset({'tolerant'}),
     field_types={'checkpoint': 'nullable_text', 'device': 'text', 'max_new_tokens': 'int',
                  'python': 'nullable_text', 'service_url': 'text', 'timeout': 'number',
                  'worker_log': 'nullable_text'},

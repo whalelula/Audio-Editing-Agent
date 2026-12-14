@@ -68,6 +68,19 @@ def _parse_segments_tolerant(raw_text, duration):
         if approx:
             seg["approximate"] = True
         segments.append(seg)
+    if not segments and duration > 0:
+        # Fallback for timestamp-omitted outputs such as "[S01] Do you mind if I take the first shower?"
+        spk_m = re.search(r"\[(S[0-9]+)\]", raw_text)
+        cleaned = re.sub(r"\[(?:S[0-9]+|" + _SECONDS + r"(?:\s*,\s*" + _SECONDS + r")?)\]", " ", raw_text)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip()
+        if spk_m and cleaned and not _ONLY_TIMESTAMP.match(cleaned):
+            segments.append(dict(
+                speaker=spk_m.group(1),
+                start_seconds=0.0,
+                end_seconds=duration,
+                text=cleaned,
+                approximate=True,
+            ))
     if not segments:
         raise InvalidModelOutput(f"No valid MOSS segments in tolerant parse for {duration:g}s audio: {raw_text!r}")
     return segments

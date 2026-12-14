@@ -6,7 +6,7 @@ Read the returned turns and preserve overlaps. When audio evidence would help re
 
 MOSS-Transcribe-Diarize supplies the formal transcript. If the router also requests a content summary, an evaluation of intelligibility or an acceptance decision, use Listener Expert for that part. Keep corrections to individual turns identifiable alongside the original transcript. Segment bounds alone do not locate individual word cuts.
 
-Before an AuK speech edit, obtain this evidence for its source. Before voice-reference generation, obtain it for the voice reference. Omitting AuK's optional `transcript` uses those same-source segment texts. Pass corrected text when the recording supports a correction. An empty string denotes confirmed absence of speech and still requires a successful MOSS result for that sample. If required transcription is unavailable or fails, report the affected recording and reason.
+Before an AuK speech edit, obtain this evidence for its source. Before voice-reference generation, obtain it for the voice reference. Omitting AuK's optional `transcript` uses those same-source segment texts. Pass corrected text when the recording supports a correction. An empty string denotes confirmed absence of speech and still requires a successful MOSS result for that sample. If `moss_transcribe` genuinely fails after attempting on a sample, report the affected recording and error; for an AuK edit or reference-voice generation you may then obtain verified spoken wording via `ask_listener_experts` and pass an explicit non-empty `transcript` argument rather than abandoning AuK for crude manual phoneme splicing or pitch-shift DSP.
 
 ## Segment boundaries and verification
 

@@ -1,0 +1,17 @@
+{
+  "loop": {
+    "pass_original_request": true,
+    "require_listen_before_edit": true,
+    "grounding_skills": true,
+    "readonly_inspect_worker": true,
+    "transcript_boundary_guard": true,
+    "moss_tolerant_parse": true,
+    "sam_expose_spans": true,
+    "timestamp_sop": true,
+    "experts": {
+      "mode": "qwen_only",
+      "pre_review": true,
+      "pre_adjustments": false
+    }
+  }
+}

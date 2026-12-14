@@ -87,9 +87,31 @@ class WorkerCall:
         if self.require_moss_for_auk and name in {'AuK-edit-tool', 'AuK-generate-tool'}:
             source = arguments.get('sample_id') or arguments.get('reference_sample_id')
             if source:
-                evidence = self._moss_transcript(source)
-                if 'transcript' not in arguments:
-                    arguments = arguments | {'transcript': ' '.join(segment['text'] for segment in evidence['segments'])}
+                try:
+                    evidence = self._moss_transcript(source)
+                except ValueError:
+                    if source not in self.transcript_failures:
+                        raise
+                    supplied = arguments.get('transcript')
+                    has_listening = any(
+                        r.get('phase') != 'pre' and r.get('review_status') != 'incomplete'
+                        for r in self.listener_results
+                    )
+                    if isinstance(supplied, str) and supplied.strip() and has_listening:
+                        self.executor.context.save('moss_transcript_fallback', dict(
+                            tool=name, sample_id=source,
+                            moss_error=self.transcript_failures[source],
+                            transcript=supplied.strip(),
+                        ))
+                    else:
+                        raise ValueError(
+                            f'moss_transcribe failed for {source} ({self.transcript_failures[source]}). '
+                            f'Obtain listening evidence via ask_listener_experts and pass an explicit '
+                            f'non-empty transcript argument to proceed with {name}.'
+                        )
+                else:
+                    if 'transcript' not in arguments:
+                        arguments = arguments | {'transcript': ' '.join(segment['text'] for segment in evidence['segments'])}
         try:
             result = self.executor.call(name, arguments)
         except Exception as exc:
@@ -292,8 +314,18 @@ class WorkerCall:
         transcripts = []
         if status == 'success':
             for sample_id in self.transcript_input_ids:
-                record = self._moss_transcript(sample_id)
-                transcripts.append({key: record[key] for key in ('sample_id', 'model', 'segments')})
+                try:
+                    record = self._moss_transcript(sample_id)
+                except ValueError:
+                    if sample_id in self.transcript_failures and self.has_execution_evidence:
+                        transcripts.append({
+                            'sample_id': sample_id, 'model': None, 'segments': [],
+                            'error': self.transcript_failures[sample_id],
+                        })
+                    else:
+                        raise
+                else:
+                    transcripts.append({key: record[key] for key in ('sample_id', 'model', 'segments')})
             reports = self._delivery_reviews(artifact_ids, recovery=False)
             if not self.has_execution_evidence:
                 raise ValueError('A successful worker needs actual audio input or a successful tool result')
