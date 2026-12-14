@@ -6,6 +6,8 @@
     "readonly_inspect_worker": true,
     "transcript_boundary_guard": true,
     "moss_tolerant_parse": true,
+    "sam_expose_spans": true,
+    "timestamp_sop": true,
     "experts": {
       "mode": "qwen_only",
       "pre_review": true,

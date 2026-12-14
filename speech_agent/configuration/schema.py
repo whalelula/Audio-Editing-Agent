@@ -12,7 +12,7 @@ FIELDS = {
              'worker_log', 'remote'},
     'qwen.remote': REMOTE_FIELDS,
     'loop': {'max_steps', 'experts', 'router_tools', 'worker_tools',
-             'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker', 'transcript_boundary_guard', 'moss_tolerant_parse'},
+             'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker', 'transcript_boundary_guard', 'moss_tolerant_parse', 'sam_expose_spans', 'timestamp_sop'},
     'loop.experts': {'moss', 'pre_review', 'post_review', 'pre_adjustments', 'mode'},
     'loop.experts.moss': {'endpoint', 'timeout', 'generation'},
     'loop.experts.moss.generation': MOSS_GENERATION_FIELDS,
@@ -97,7 +97,7 @@ def validate_types(config):
         elif key in NUMBER_FIELDS:
             valid = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
             expected = 'a finite number'
-        elif key in {'pre_review', 'post_review', 'pre_adjustments', 'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker', 'transcript_boundary_guard', 'moss_tolerant_parse'}:
+        elif key in {'pre_review', 'post_review', 'pre_adjustments', 'staged_planning', 'delivery_gate', 'require_moss_for_auk', 'pass_original_request', 'require_listen_before_edit', 'grounding_skills', 'readonly_inspect_worker', 'transcript_boundary_guard', 'moss_tolerant_parse', 'sam_expose_spans', 'timestamp_sop'}:
             valid = isinstance(value, bool)
             expected = 'a boolean'
         elif key in {'enabled', 'on_demand'}:

@@ -21,6 +21,32 @@ from speech_agent.execution.registry import TOOL_CONTRACTS as TOOLS, CONTRACTS a
 from speech_agent.execution.catalogue import described_tools
 
 
+
+def _normalize_sam_spans(raw_spans) -> list[dict[str, float]]:
+    """Normalize SAM span predictor anchors into clean start/end seconds."""
+    if not isinstance(raw_spans, list):
+        return []
+    spans: list[dict[str, float]] = []
+    for item in raw_spans:
+        if not isinstance(item, (list, tuple)):
+            continue
+        if len(item) == 3:
+            sign, start, end = item
+            if sign != '+':
+                continue
+        elif len(item) == 2:
+            start, end = item
+        else:
+            continue
+        try:
+            s, e = float(start), float(end)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(s) and math.isfinite(e) and e > s >= 0.0:
+            spans.append({'start_seconds': round(s, 3), 'end_seconds': round(e, 3)})
+    return spans
+
+
 class ToolExecutor:
     def __init__(self, project: Project, config: dict, engines=None, perception=None, *, context: TurnContext):
         from speech_agent.execution.operations import OperationLog
@@ -123,8 +149,11 @@ class ToolExecutor:
         self.operations.record('sam-separation-tool','separate',
             {'target':target.sample_id,'residual':residual.sample_id}, input_sample_id=sample_id,
             parameters={'description':description,'seed':seed}, details_path=details_path, turn_id=self.context.id)
-        return {'target_id':target.sample_id,'residual_id':residual.sample_id,'scores':result.get('scores',{}),
-                'scored_sample_id':target.sample_id}
+        payload = {'target_id':target.sample_id,'residual_id':residual.sample_id,'scores':result.get('scores',{}),
+                   'scored_sample_id':target.sample_id}
+        if self.config.get('loop', {}).get('sam_expose_spans', False):
+            payload['predicted_spans'] = _normalize_sam_spans((result.get('metadata') or {}).get('spans'))
+        return payload
 
     def _record_model(self,tool,operation,output,parameters,metadata,*,sample_id=None,reference_sample_id=None):
         """Retain effective conditions once, without service/debug payloads in context."""
