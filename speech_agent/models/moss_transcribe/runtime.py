@@ -82,6 +82,12 @@ def _parse_segments_tolerant(raw_text, duration):
                 approximate=True,
             ))
     if not segments:
+        # Pure non-speech / degenerate speaker-tag hallucination loops (e.g. "1] [[S01] [[S01] ...")
+        # contain no real spoken text once tags/timestamps/brackets are stripped: return empty transcript.
+        residual = re.sub(r"\[(?:S[0-9]+|" + _SECONDS + r"(?:\s*,\s*" + _SECONDS + r")?)\]", " ", raw_text)
+        residual = re.sub(r"[\[\]\s]+", " ", residual).strip()
+        if not residual or _ONLY_TIMESTAMP.match(residual):
+            return []
         raise InvalidModelOutput(f"No valid MOSS segments in tolerant parse for {duration:g}s audio: {raw_text!r}")
     return segments
 

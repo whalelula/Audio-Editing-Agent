@@ -110,7 +110,25 @@ class WorkerCall:
                             f'non-empty transcript argument to proceed with {name}.'
                         )
                 else:
-                    if 'transcript' not in arguments:
+                    if not evidence['segments']:
+                        supplied = arguments.get('transcript')
+                        has_listening = any(
+                            r.get('phase') != 'pre' and r.get('review_status') != 'incomplete'
+                            for r in self.listener_results
+                        )
+                        if isinstance(supplied, str) and supplied.strip() and has_listening:
+                            self.executor.context.save('moss_transcript_fallback', dict(
+                                tool=name, sample_id=source,
+                                moss_error='moss_transcribe detected no speech segments',
+                                transcript=supplied.strip(),
+                            ))
+                        else:
+                            raise ValueError(
+                                f'moss_transcribe detected no speech segments for {source}. '
+                                f'Obtain listening evidence via ask_listener_experts and pass an explicit '
+                                f'non-empty transcript argument to proceed with {name}.'
+                            )
+                    elif 'transcript' not in arguments:
                         arguments = arguments | {'transcript': ' '.join(segment['text'] for segment in evidence['segments'])}
         try:
             result = self.executor.call(name, arguments)
@@ -303,13 +321,18 @@ class WorkerCall:
             status, artifact_ids = 'failure', []
             conclusion += '. Selection rejected: only samples produced by this call may be published'
         elif status == 'incomplete' and not artifact_ids:
-            reviewed = {r['sample_id'] for r in self.listener_results if r['phase'] != 'pre'} & produced_ids
-            if len(reviewed) == 1 and reviewed <= self.latest_outputs:
-                artifact_ids = sorted(reviewed)
+            reviewed_order = [
+                r['sample_id'] for r in self.listener_results
+                if r.get('phase') != 'pre' and r.get('sample_id') in produced_ids
+            ]
+            if reviewed_order:
+                latest_reviewed = reviewed_order[-1]
+                artifact_ids = [latest_reviewed]
+                conclusion += f'. Recovered latest reviewed candidate {latest_reviewed} (incomplete)'
             else:
                 status = 'failure'
                 if produced_ids:
-                    conclusion += '. No unique reviewed candidate from the latest tool output'
+                    conclusion += '. No reviewed candidate produced before budget exhaustion'
                 reports = [r for r in self.listener_results if r['sample_id'] in self.input_ids]
         transcripts = []
         if status == 'success':

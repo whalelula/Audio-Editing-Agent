@@ -65,6 +65,13 @@ const READONLY_INSPECT_TOOLS = new Set([
   'run_python',
 ])
 
+const SAFE_META_TOOLS = new Set([
+  'skill',
+  'todo_write',
+])
+
+const MAX_READONLY_PYTHON_CALLS = 3
+
 export function installDelegation(ctx: Context, config: LoopConfig, workers: Map<string, AudioIdentity>, getOriginalUserRequests?: (rootId: SessionId) => readonly string[], grounding?: GroundingState) {
   if (!Number.isSafeInteger(config.maxSteps) || config.maxSteps < 1) throw new Error('maxSteps must be a positive integer')
   if (config.workerTools.includes(config.delegateTool))
@@ -144,15 +151,35 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
               ? config.workerTools.filter(name => READONLY_INSPECT_TOOLS.has(name))
               : config.workerTools
             const effectiveMaxSteps = readonlyMode ? Math.min(config.maxSteps, 20) : config.maxSteps
+            let currentStep = 0
+            let readonlyPythonCalls = 0
             scope.on('agent/pre-step', ({ step }, next) => {
+              currentStep = step
               if (step > effectiveMaxSteps) throw new Error(`Worker exhausted its ${effectiveMaxSteps}-step budget`)
               return next()
             })
             scope.tools.guard(({ agent }) => {
               const last = agent!.session.snapshotEvents().findLast(event => event.type === 'assistant/message')
-              if (last && last.data.message.content.filter(block => block.type === 'tool-call').length > 1)
-                return 'None of the tool calls in this response ran. Retry with one tool call and wait for its result before sending another.'
+              if (!last) return
+              const calls = last.data.message.content.filter(block => block.type === 'tool-call')
+              if (calls.length <= 1) return
+              const names = calls.map(block => (block as { name?: string }).name ?? '')
+              const hasTerminal = names.some(n => n === 'deliver_worker_audio' || n === 'fail_delegation')
+              const nonMeta = names.filter(n => !SAFE_META_TOOLS.has(n))
+              if (hasTerminal || nonMeta.length > 1)
+                return 'None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.'
             })
+            const withBudgetHint = <T>(res: T): T => {
+              if (readonlyMode) return res
+              const remaining = effectiveMaxSteps - currentStep
+              if (remaining <= 6 && remaining >= 0 && res && typeof res === 'object' && !Array.isArray(res)) {
+                return {
+                  ...(res as Record<string, unknown>),
+                  _budget_warning: `Step ${currentStep}/${effectiveMaxSteps} (${remaining} step(s) left). Stop further tuning now: run final ask_listener_experts on your best candidate (if not already reviewed) and call deliver_worker_audio immediately.`,
+                } as T
+              }
+              return res
+            }
             for (const name of effectiveWorkerTools) {
               if (name === 'skill') continue
               const tool = ctx.tools.get(name)
@@ -180,7 +207,7 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
                       if (typeof effectiveArgs.reference_sample_id === 'string' && effectiveArgs.reference_sample_id) heardIds.push(effectiveArgs.reference_sample_id)
                       if (heardIds.length) grounding.markHeard(rootSessionId, heardIds)
                     }
-                    return res
+                    return withBudgetHint(res)
                   },
                 })
               } else if (config.requireListenBeforeEdit && grounding && SOURCE_MODIFYING_MODEL_TOOLS.has(name)) {
@@ -195,11 +222,31 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
                     if (unheard.length > 0) {
                       throw new Error(`Source sample(s) ${JSON.stringify(unheard)} have not had an open-ended listen yet. Call ask_listener_experts without criteria on the source audio first.`)
                     }
+                    return withBudgetHint(await wrapped.execute(envelope, toolExec))
+                  },
+                })
+              } else if (readonlyMode && name === 'run_python') {
+                scope.tools.register({
+                  ...wrapped,
+                  async execute(envelope, toolExec) {
+                    readonlyPythonCalls += 1
+                    if (readonlyPythonCalls > MAX_READONLY_PYTHON_CALLS) {
+                      return {
+                        ok: false,
+                        limit_reached: true,
+                        note: `Read-only inspection allows at most ${MAX_READONLY_PYTHON_CALLS} run_python calls. You already have waveform measurements—complete open-ended ask_listener_experts (if not done) and return your concise listening report now.`,
+                      }
+                    }
                     return wrapped.execute(envelope, toolExec)
                   },
                 })
               } else {
-                scope.tools.register(wrapped)
+                scope.tools.register({
+                  ...wrapped,
+                  async execute(envelope, toolExec) {
+                    return withBudgetHint(await wrapped.execute(envelope, toolExec))
+                  },
+                })
               }
             }
             if (!readonlyMode) scope.tools.register(defineTool({

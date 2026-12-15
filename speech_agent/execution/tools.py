@@ -303,6 +303,12 @@ class ToolExecutor:
             raise ValueError('MOSS transcript segments differ from its decoded response')
         record = dict(result, **identity, observation_id=new_id('observation'),
                       kind='speaker_transcript')
+        if tolerant and not result.get('segments'):
+            record['no_speech_detected'] = True
+            record['note'] = (
+                'MOSS detected no recognizable speech segments in this audio. '
+                'Avoid calling moss_transcribe on pure sound effects or instrumental audio.'
+            )
         if loop_cfg.get('transcript_boundary_guard', False):
             segs = result.get('segments') or []
             covered = sum(max(0.0, s['end_seconds'] - s['start_seconds']) for s in segs)
