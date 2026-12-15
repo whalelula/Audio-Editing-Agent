@@ -98,8 +98,12 @@ def build_profile(source: Path, model: str, config: dict) -> list[dict]:
     staged_planning = loop.get('staged_planning', True)
     grounding_skills = loop.get('grounding_skills', False)
     if not staged_planning:
-        router_preset = 'sound-router-pure'
-        worker_preset = 'sound-worker-pure'
+        if loop.get('worker_python_loop', False):
+            router_preset = 'sound-router-worker-python'
+            worker_preset = 'sound-worker-worker-python'
+        else:
+            router_preset = 'sound-router-pure'
+            worker_preset = 'sound-worker-pure'
     elif grounding_skills:
         router_preset = 'sound-router-grounded'
         if loop.get('timestamp_sop', False):

@@ -72,7 +72,9 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
   const staged = config.stagedPlanning !== false
   const delegateDescription = staged
     ? 'Delegate a complete model-assisted audio task to one private DeepSeek worker session. It runs project tools and can request a Listener Expert check before and after an eligible model action. For an audio description, comparison, acceptance check or evaluation, require Listener Expert evidence (MOSS-Audio\'s observations and Qwen\'s assessment). Use require_listener for a text answer about existing audio and acceptance_criteria for new audio that needs acceptance. Other work such as formal transcription, generation or editing can proceed without experts unless it includes one of these checks. Read status, artifact_ids, conclusion and listener_reviews. Incomplete handoffs may include the original candidate WAV for inspection or another listening check. Use each sample\'s acceptance verdict when deciding adoption. For requested transcripts also read the returned MOSS segments alongside any audio-checked corrections in the conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.'
-    : 'Delegate an audio task to one private DeepSeek worker session. It runs project tools in its own workspace and returns status, artifact_ids and conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.'
+    : (config.requireListenBeforeEdit
+        ? 'Delegate an audio task to one private DeepSeek worker session. For any unheard source audio, first run a read-only listening delegation with require_listener=true before issuing an editing delegation. It runs project tools in its own workspace and returns status, artifact_ids and conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.'
+        : 'Delegate an audio task to one private DeepSeek worker session. It runs project tools in its own workspace and returns status, artifact_ids and conclusion. Available project tools in this worker: '+config.workerTools.join(', ')+'.')
   const delegateProperties = staged ? {
       task: { type: 'string', minLength: 1, description: 'Specify the goal, source/reference roles and desired deliverable. Match audio1, audio2 and their IDs using attachment_sample_ids. The user instruction determines each attachment\'s role. For a text evaluation of existing audio, include the audible conditions here.' },
       input_ids: { ...strList, description: 'Exact published sample IDs for all sources and references this worker needs. A fresh delegation has its own workspace.' },
@@ -84,6 +86,9 @@ export function installDelegation(ctx: Context, config: LoopConfig, workers: Map
       task: { type: 'string', minLength: 1, description: 'Specify the goal, source/reference roles and desired deliverable. Match audio1, audio2 and their IDs using attachment_sample_ids.' },
       input_ids: { ...strList, description: 'Exact published sample IDs for all sources and references this worker needs. A fresh delegation has its own workspace.' },
       constraints: { ...strList, description: 'Optional requirements or controls to preserve.' },
+      ...(config.requireListenBeforeEdit ? {
+        require_listener: { type: 'boolean', description: 'Set true for a read-only open-ended listening inspection on an unheard source audio before planning or running edits. Omit or set false for editing delegations.' },
+      } : {}),
     }
   ctx.tools.register({
     name: config.delegateTool,

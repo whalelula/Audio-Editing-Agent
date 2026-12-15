@@ -7,6 +7,8 @@
         sound-worker: operating-audio-worker
         sound-router-pure: using-sound-editing-superpowers
         sound-worker-pure: operating-audio-worker
+        sound-router-worker-python: using-sound-editing-superpowers
+        sound-worker-worker-python: operating-audio-worker
         sound-router-grounded: using-sound-editing-superpowers
         sound-worker-grounded: operating-audio-worker
         sound-worker-grounded-v2: operating-audio-worker
@@ -96,6 +98,34 @@
           - name: operating-audio-worker
             file: skill-pure.md
             description: Choose project tools to complete one delegated audio task and return the result to the router.
+  - id: sound-router-worker-python
+    name: '@deepseek-ai/dsh-agent-preset'
+    config:
+      id: sound-router-worker-python
+      plugins:
+      - id: instructions
+        name: dsh-sound-editing/role
+        config:
+          role: router
+          personaFile: persona-worker-python.md
+          skills:
+          - name: using-sound-editing-superpowers
+            file: skill-worker-python.md
+            description: Coordinate the user's sound editing project with listen-first grounding and worker-owned waveform DSP.
+  - id: sound-worker-worker-python
+    name: '@deepseek-ai/dsh-agent-preset'
+    config:
+      id: sound-worker-worker-python
+      plugins:
+      - id: instructions
+        name: dsh-sound-editing/role
+        config:
+          role: worker
+          personaFile: persona-worker-python.md
+          skills:
+          - name: operating-audio-worker
+            file: skill-worker-python.md
+            description: Complete one delegated audio task end-to-end with listening, waveform DSP, model editing, and post-review.
   - id: sound-router-grounded
     name: '@deepseek-ai/dsh-agent-preset'
     config:

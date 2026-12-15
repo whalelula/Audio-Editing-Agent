@@ -38,6 +38,10 @@ class AudioRegion:
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
                for v in (start, end)):
             raise ValueError('Audio range bounds must be finite numbers')
+        if -0.05 <= start < 0:
+            start = 0.0
+        if info.duration < end <= info.duration + 0.5:
+            end = info.duration
         if not 0 <= start < end <= info.duration:
             raise ValueError('Audio range must satisfy 0 <= start_seconds < end_seconds <= source duration')
         first, last = round(start * info.samplerate), round(end * info.samplerate)

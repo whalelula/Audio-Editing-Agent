@@ -32,7 +32,7 @@ type Field = { type: string; minimum?: number; exclusiveMinimum?: number; maximu
 const valueSchema = (field: Field) => Object.fromEntries(Object.entries(field).filter(
   ([name]) => ['type', 'minimum', 'exclusiveMinimum', 'maximum'].includes(name)))
 
-function perceptionSchema(fields: Record<string, Field>, preAdjustments: boolean = true) {
+function perceptionSchema(fields: Record<string, Field>, preAdjustments: boolean = true, preReview: boolean = true) {
   const adjustments = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name,
     field.type === 'string' ? { type: 'object', additionalProperties: false, required: ['choices'], properties: {
       choices: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 },
@@ -47,12 +47,15 @@ function perceptionSchema(fields: Record<string, Field>, preAdjustments: boolean
     criteria: { type: 'array', items: { type: 'string', minLength: 1 },
       description: 'Additional audible acceptance conditions for this candidate.' },
   }
+  const allowAdjust = preReview && preAdjustments
   return {
     type: 'object', additionalProperties: false, required: ['intent'],
-    description: preAdjustments
+    description: !preReview
+      ? 'Optional post-review after execution (no pre-review gate; never blocks or modifies tool arguments). After the model runs, the Listener Expert compares the generated candidate against the source/reference audio and returns factual auditory feedback and natural-language revision suggestions. Omit to execute without automatic post-review. Requires source/reference audio.'
+      : allowAdjust
       ? 'Optional pre- and post-review. MOSS-Audio and Qwen3-Omni hear the same audio intervals. Qwen grounds its action or assessment in the original MOSS report and task. If the listeners disagree on an edit position, replay each candidate interval separately with the same neutral question. Omit for direct execution. Requires source/reference audio.'
       : 'Optional pre- and post-review. The Listener Expert hears the audio before and/or after execution. Pre-review only returns allow or reject with auditory observations and natural-language suggestions (never modifies arguments); if rejected, revise parameters yourself and retry. Post-review assesses the candidate against criteria with natural-language feedback only. Omit for direct execution. Requires source/reference audio.',
-    properties: preAdjustments
+    properties: allowAdjust
       ? {
           ...baseProperties,
           adjustments: { type: 'object', additionalProperties: false, properties: adjustments,
@@ -92,7 +95,7 @@ export function workerTool(tool: ToolDefinition, assignment: Assignment, listene
   return {
     name: tool.name, description: tool.description,
     parameters: { type: 'object', additionalProperties: false, required: ['arguments'],
-      properties: { arguments: tool.parameters, ...(allowed ? { perception: perceptionSchema(fields, preAdjustments) } : {}) } },
+      properties: { arguments: tool.parameters, ...(allowed ? { perception: perceptionSchema(fields, preAdjustments, preReview) } : {}) } },
     timeoutMs: allowed ? 3 * timeoutMs : timeoutMs,
     output: { schema: {}, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
     async execute(envelope, exec) {
