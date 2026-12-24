@@ -126,8 +126,3 @@ To reproduce **Method v1 (`exp1b`)**, switch to the `exp/v1-aligned` checkout an
 
 ---
 
-## Contribution & Acknowledgment
-
-- **Author (CSC5051):** Lu Wang (CUHK-SZ) — experimental design, controlled v1/v2 alignment, `exp11` harness refinements (`worker_python_loop`, `delivery_gate`, `readonly_inspect_worker`, `qwen_only` post-review), full Held-out 50 evaluation across both judges, trajectory/case analysis, visualization site, and final report.
-- **External Collaborators:** Chong Jing and Siqi Li — co-development of the shared upstream audio-editing agent infrastructure, model service wrappers, and DSH plugin backbone.
-- Developed for **CSC5051: Natural Language Processing (Fall 2026)** at The Chinese University of Hong Kong, Shenzhen (CUHK-SZ).
