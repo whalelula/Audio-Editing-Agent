@@ -1,0 +1,524 @@
+{
+  "experiment": "exp1b_v1_aligned",
+  "mode": "human_emr_simple",
+  "seed": 42,
+  "selection_file": "/root/autodl-tmp/eval-suite/selection_human50.json",
+  "samples": 50,
+  "matched_samples": 31,
+  "EMR": 0.62,
+  "updated_at": "2026-12-13 22:48:12",
+  "by_modality": {
+    "music": {
+      "samples": 11,
+      "EMR": 0.45454545454545453
+    },
+    "music-speech": {
+      "samples": 4,
+      "EMR": 1.0
+    },
+    "sound": {
+      "samples": 11,
+      "EMR": 0.7272727272727273
+    },
+    "sound-music": {
+      "samples": 4,
+      "EMR": 0.25
+    },
+    "sound-music-speech": {
+      "samples": 4,
+      "EMR": 0.5
+    },
+    "sound-speech": {
+      "samples": 5,
+      "EMR": 0.4
+    },
+    "speech": {
+      "samples": 11,
+      "EMR": 0.8181818181818182
+    }
+  },
+  "by_complexity": {
+    "multi-audio": {
+      "samples": 4,
+      "EMR": 0.5
+    },
+    "multi-hop": {
+      "samples": 5,
+      "EMR": 0.4
+    },
+    "multi-instruction": {
+      "samples": 6,
+      "EMR": 0.3333333333333333
+    },
+    "multi-part": {
+      "samples": 5,
+      "EMR": 0.6
+    },
+    "multi-round": {
+      "samples": 5,
+      "EMR": 0.6
+    },
+    "single": {
+      "samples": 25,
+      "EMR": 0.76
+    }
+  },
+  "auto_eval_subset": {
+    "samples": 50,
+    "IFR": 0.4246666666666667,
+    "CR": 0.8886666666666666,
+    "EMR": 0.16
+  },
+  "per_sample": [
+    {
+      "sample_id": "69e897fbf1844435bec75ef5",
+      "modality": "speech",
+      "complexity": "multi-part",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e897fbf1844435bec75ef5/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75f19",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e897fbf1844435bec75f19/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf10",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e898013a050f39ac55bf10/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf1c",
+      "modality": "music-speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music-speech/69e898013a050f39ac55bf1c/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf23",
+      "modality": "music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e898013a050f39ac55bf23/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf38",
+      "modality": "sound-speech",
+      "complexity": "multi-hop",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-speech/69e898013a050f39ac55bf38/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf3d",
+      "modality": "music-speech",
+      "complexity": "multi-audio",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music-speech/69e898013a050f39ac55bf3d/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf44",
+      "modality": "music",
+      "complexity": "multi-hop",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e898013a050f39ac55bf44/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898073a050f39ac5607fd",
+      "modality": "sound-music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music/69e898073a050f39ac5607fd/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898093a050f39ac56474c",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e898093a050f39ac56474c/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898093a050f39ac564754",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music-speech/69e898093a050f39ac564754/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144cf",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e8980a6508941e55c144cf/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144d1",
+      "modality": "music",
+      "complexity": "multi-audio",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e8980a6508941e55c144d1/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144ec",
+      "modality": "sound-music-speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music-speech/69e8980a6508941e55c144ec/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e8980ebd490e32ff0d6823",
+      "modality": "music-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music-speech/69e8980ebd490e32ff0d6823/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dbf6",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e898101e675a73b8e1dbf6/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dbfa",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e898101e675a73b8e1dbfa/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dc17",
+      "modality": "music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e898101e675a73b8e1dc17/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dc32",
+      "modality": "music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e898101e675a73b8e1dc32/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d549",
+      "modality": "speech",
+      "complexity": "multi-audio",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e89812f1844435bec7d549/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d559",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e89812f1844435bec7d559/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898163a050f39ac567558",
+      "modality": "sound-speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-speech/69e898163a050f39ac567558/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898191e675a73b8e2166b",
+      "modality": "sound-music",
+      "complexity": "multi-hop",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music/69e898191e675a73b8e2166b/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898191e675a73b8e216ca",
+      "modality": "sound",
+      "complexity": "multi-hop",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e898191e675a73b8e216ca/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8981b3a050f39ac56942d",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e8981b3a050f39ac56942d/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8981d1b20a5f95709b406",
+      "modality": "music",
+      "complexity": "multi-hop",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e8981d1b20a5f95709b406/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e8981d1b20a5f95709b40b",
+      "modality": "sound-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-speech/69e8981d1b20a5f95709b40b/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185a6",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e8981f6508941e55c185a6/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185d6",
+      "modality": "sound",
+      "complexity": "multi-round",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e8981f6508941e55c185d6/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89820f1844435bec80851",
+      "modality": "sound-music",
+      "complexity": "multi-audio",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music/69e89820f1844435bec80851/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75ed5",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e897fbf1844435bec75ed5/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75f35",
+      "modality": "sound",
+      "complexity": "multi-part",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e897fbf1844435bec75f35/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e897fff1844435bec79580",
+      "modality": "music",
+      "complexity": "multi-part",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e897fff1844435bec79580/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e897fff1844435bec79597",
+      "modality": "music",
+      "complexity": "multi-round",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e897fff1844435bec79597/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e897fff1844435bec795ad",
+      "modality": "music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e897fff1844435bec795ad/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e897fff1844435bec795d0",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e897fff1844435bec795d0/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898073a050f39ac560829",
+      "modality": "sound-speech",
+      "complexity": "multi-part",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-speech/69e898073a050f39ac560829/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898073a050f39ac560839",
+      "modality": "speech",
+      "complexity": "multi-round",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e898073a050f39ac560839/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e898093a050f39ac56475c",
+      "modality": "sound",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e898093a050f39ac56475c/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144f3",
+      "modality": "sound",
+      "complexity": "multi-part",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound/69e8980a6508941e55c144f3/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d4ea",
+      "modality": "music-speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music-speech/69e89812f1844435bec7d4ea/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d537",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music-speech/69e89812f1844435bec7d537/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d53a",
+      "modality": "sound-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-speech/69e89812f1844435bec7d53a/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d556",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music-speech/69e89812f1844435bec7d556/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e89814cb139bd822d140a0",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e89814cb139bd822d140a0/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89817910050e595461406",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e89817910050e595461406/output.wav",
+      "matched": true,
+      "EMR": 1
+    },
+    {
+      "sample_id": "69e89817910050e595461474",
+      "modality": "music",
+      "complexity": "multi-round",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e89817910050e595461474/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e898191e675a73b8e21675",
+      "modality": "sound-music",
+      "complexity": "multi-round",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/sound-music/69e898191e675a73b8e21675/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8981b3a050f39ac569423",
+      "modality": "music",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/music/69e8981b3a050f39ac569423/output.wav",
+      "matched": false,
+      "EMR": 0
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185c3",
+      "modality": "speech",
+      "complexity": "single",
+      "has_prediction": true,
+      "edited_audio_path": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned/speech/69e8981f6508941e55c185c3/output.wav",
+      "matched": true,
+      "EMR": 1
+    }
+  ]
+}

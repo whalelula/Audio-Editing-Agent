@@ -10,3 +10,8 @@ config/local.json
 _exp/
 .speech-agent/
 .cache/acestep/
+experiments/results/*/traces/
+experiments/results/*/scores/results.jsonl
+experiments/results/*/scores/evaluation.xlsx
+experiments/results/*/scores/scorer.log
+

@@ -1,0 +1,20 @@
+{
+  "samples": 100,
+  "expected_samples": 100,
+  "crop_rubric_audio": false,
+  "finished": true,
+  "predicted_samples": 100,
+  "zero_scored_samples": 0,
+  "rubrics": 880,
+  "complexity": [
+    "all"
+  ],
+  "modality": [
+    "all"
+  ],
+  "rubrics_with_missing_audio_sources": 0,
+  "IFR": 0.5237373737373737,
+  "CR": 0.8917698412698413,
+  "EMR": 0.21,
+  "source": "/root/autodl-tmp/eval-suite/results/exp1b_v1_aligned"
+}
