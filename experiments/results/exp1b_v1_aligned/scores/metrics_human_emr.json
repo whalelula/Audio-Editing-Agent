@@ -2,7 +2,7 @@
   "experiment": "exp1b_v1_aligned",
   "mode": "human_emr_simple",
   "seed": 42,
-  "selection_file": "/root/autodl-tmp/eval-suite/selection_human50.json",
+  "selection_file": "/root/autodl-tmp/eval-suite/holdout50.json",
   "samples": 50,
   "matched_samples": 31,
   "EMR": 0.62,

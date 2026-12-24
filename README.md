@@ -49,7 +49,7 @@ python3 experiments/eval_scripts/run_phase1_parallel.py \
   --repo-dir . \
   --config config/ablations/exp1_v1_aligned.json \
   --dataset-dir "$DATASET_DIR" \
-  --selection-file experiments/eval_scripts/selection_human50.json \
+  --selection-file experiments/eval_scripts/holdout50.json \
   --output-dir runs/exp1b_human50 \
   --workers 5 \
   --stop-models-after
