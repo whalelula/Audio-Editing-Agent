@@ -42,7 +42,7 @@ Key directories on this branch:
 
 ## One-Command Table Reproduction
 
-All benchmark tables (**Table 1**, **Table 2** complexity breakdown, **Table 3** modality breakdown, bootstrap standard errors, and Qwen3-Omni vs. Gemini4-Hydrogen judge agreement) can be reproduced offline in under 2 seconds from the committed score artifacts:
+All benchmark tables (**Table 1** main results, **Table 3** complexity breakdown, **Table 4** modality breakdown, bootstrap standard errors, and Qwen3-Omni vs. Gemini4-Hydrogen judge agreement) can be reproduced offline in under 2 seconds from the committed score artifacts:
 
 ```bash
 python scripts/reproduce_results.py

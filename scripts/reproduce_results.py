@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-command reproduction of all benchmark tables (Table 1, Table 2, Table 3)
+One-command reproduction of all benchmark tables (Table 1, Table 3, Table 4)
 and judge-agreement statistics reported in the CSC5051 Final Report:
 "Does an Expert Multi-Modal Subagent Improve Performance of Audio Editing Agent?"
 
@@ -149,14 +149,14 @@ def main() -> None:
 
     for judge_label, agg_map in [("Qwen3-Omni", q_agg), ("Gemini4-Hydrogen", g_agg)]:
         print("\n" + "=" * 94)
-        print(f"TABLE 2 ({judge_label}): Breakdown by Task Complexity — EMR / IFR / CR (%)")
+        print(f"TABLE 3 ({judge_label}): Breakdown by Task Complexity — EMR / IFR / CR (%)")
         print("=" * 94)
         for name in g_files:
             parts = [f"{c}: {agg_map[name]['by_comp'][c][0]:4.1f}/{agg_map[name]['by_comp'][c][1]:4.1f}/{agg_map[name]['by_comp'][c][2]:4.1f}" for c in COMPLEXITY_ORDER]
             print(f"{name:24s} | " + " | ".join(parts))
 
         print("\n" + "=" * 94)
-        print(f"TABLE 3 ({judge_label}): Breakdown by Audio Modality — EMR / IFR / CR (%)")
+        print(f"TABLE 4 ({judge_label}): Breakdown by Audio Modality — EMR / IFR / CR (%)")
         print("=" * 94)
         for name in g_files:
             parts = [f"{m}: {agg_map[name]['by_mod'][m][0]:4.1f}/{agg_map[name]['by_mod'][m][1]:4.1f}/{agg_map[name]['by_mod'][m][2]:4.1f}" for m in MODALITY_ORDER]
