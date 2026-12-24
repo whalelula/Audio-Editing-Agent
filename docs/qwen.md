@@ -38,27 +38,16 @@
 
 官方插件固定版本仍是 `qwen-mm-plugins-api-v1.1.2`，提交 `bec91822b7682d700a9156cba80fe4eac4740dbf`；Python 包版本为 `1.1.5`。选择 cloud 时保留官方媒体格式、描述温度、网络重试、评审 JSON 解析及修复行为，支持其 `audio_raw_b64` 选项。
 
-## 独立 SSH 通道
+## 独立服务连接检查
 
-agent 不建立、重连或关闭 SSH 通道。以当前部署为例，在独立终端或 tmux 会话运行：
-
-```bash
-ssh -N -T \
-  -L 127.0.0.1:18001:127.0.0.1:8001 \
-  -o ExitOnForwardFailure=yes \
-  -o ServerAliveInterval=30 \
-  -o ServerAliveCountMax=3 \
-  zhangjunan@10.26.1.188
-```
-
-主机、用户名和端口按实际部署修改；它们不是 Python 代码中的固定路径。首次 SSH 主机信任和登录由操作者处理，agent 不修改认证配置。
+agent 不建立、重连或关闭外部隧道或服务进程；在启动前可通过以下方式检查本地或转发端口是否可达：
 
 ```bash
 curl --noproxy '*' http://127.0.0.1:18001/v1/models
 ./run doctor
 ```
 
-doctor 主动检查远端 `/models` 是否可访问、是否提供配置模型。错误会指出检查独立通道；不启动模型下载或收费 API。任务启动不检查 Qwen，实际问答、转录或评审时才连接服务并按需读取凭据。远端 HTTP 客户端不使用环境中的代理设置，也不发送 Authorization 密钥。
+`doctor` 主动检查远端 `/models` 是否可访问、是否提供配置模型。任务启动不检查 Qwen，实际问答、转录或评审时才连接服务并按需读取凭据。远端 HTTP 客户端不使用环境中的代理设置，也不发送 Authorization 密钥。
 
 ## 共用功能与范围
 
