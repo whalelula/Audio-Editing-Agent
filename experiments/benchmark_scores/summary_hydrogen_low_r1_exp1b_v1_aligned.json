@@ -1,0 +1,840 @@
+{
+  "model": "gemini-4-hydrogen",
+  "provider": "gemini",
+  "samples": 50,
+  "rubrics": 473,
+  "IFR": 0.6893,
+  "CR": 0.8681,
+  "EMR": 0.28,
+  "qwen_failed_rubrics_total": 0,
+  "flipped_from_qwen_fail_to_pass": 0,
+  "total_input_tokens": 747326,
+  "total_output_tokens": 148723,
+  "per_sample": [
+    {
+      "sample_id": "69e897fbf1844435bec75ed5",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 7,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75ef5",
+      "modality": "speech",
+      "complexity": "multi-part",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.8,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 8,
+      "failed_rubrics": [
+        "R8"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75f19",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.8,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 8,
+      "failed_rubrics": [
+        "R6"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fbf1844435bec75f35",
+      "modality": "sound",
+      "complexity": "multi-part",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 7,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fff1844435bec79580",
+      "modality": "music",
+      "complexity": "multi-part",
+      "human_emr": null,
+      "IFR": 0.6667,
+      "CR": 0.7143,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 13,
+      "failed_rubrics": [
+        "R1",
+        "R6",
+        "R9",
+        "R13"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fff1844435bec79597",
+      "modality": "music",
+      "complexity": "multi-round",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 11,
+      "total_rubrics": 11,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fff1844435bec795ad",
+      "modality": "music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.5,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 8,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R2"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e897fff1844435bec795d0",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf10",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.8,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 10,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf1c",
+      "modality": "music-speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.5714,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R1",
+        "R3",
+        "R4"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf23",
+      "modality": "music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 10,
+      "total_rubrics": 10,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf38",
+      "modality": "sound-speech",
+      "complexity": "multi-hop",
+      "human_emr": null,
+      "IFR": 0.3333,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R2",
+        "R3"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf3d",
+      "modality": "music-speech",
+      "complexity": "multi-audio",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.7143,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R6",
+        "R10"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898013a050f39ac55bf44",
+      "modality": "music",
+      "complexity": "multi-hop",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.2857,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R5",
+        "R7",
+        "R8",
+        "R9",
+        "R10"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898073a050f39ac5607fd",
+      "modality": "sound-music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.5,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R1",
+        "R5"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898073a050f39ac560829",
+      "modality": "sound-speech",
+      "complexity": "multi-part",
+      "human_emr": null,
+      "IFR": 0.4,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R1",
+        "R4",
+        "R5"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898073a050f39ac560839",
+      "modality": "speech",
+      "complexity": "multi-round",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.8,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 8,
+      "failed_rubrics": [
+        "R8"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898093a050f39ac56474c",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 5,
+      "total_rubrics": 5,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898093a050f39ac564754",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.4,
+      "EMR": 0,
+      "passed_rubrics": 4,
+      "total_rubrics": 7,
+      "failed_rubrics": [
+        "R4",
+        "R5",
+        "R6"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898093a050f39ac56475c",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 0.25,
+      "EMR": 0,
+      "passed_rubrics": 1,
+      "total_rubrics": 6,
+      "failed_rubrics": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144cf",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.6667,
+      "CR": 0.6,
+      "EMR": 0,
+      "passed_rubrics": 5,
+      "total_rubrics": 8,
+      "failed_rubrics": [
+        "R5",
+        "R6",
+        "R7"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144d1",
+      "modality": "music",
+      "complexity": "multi-audio",
+      "human_emr": null,
+      "IFR": 0.8333,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 11,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R3"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144ec",
+      "modality": "sound-music-speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.75,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 11,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R10"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8980a6508941e55c144f3",
+      "modality": "sound",
+      "complexity": "multi-part",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 10,
+      "total_rubrics": 10,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8980ebd490e32ff0d6823",
+      "modality": "music-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dbf6",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.75,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 10,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dbfa",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 10,
+      "total_rubrics": 10,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dc17",
+      "modality": "music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.0,
+      "CR": 0.5,
+      "EMR": 0,
+      "passed_rubrics": 2,
+      "total_rubrics": 5,
+      "failed_rubrics": [
+        "R1",
+        "R3",
+        "R5"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898101e675a73b8e1dc32",
+      "modality": "music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.6667,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 8,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d4ea",
+      "modality": "music-speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 12,
+      "total_rubrics": 12,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d537",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 0.6667,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 7,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d53a",
+      "modality": "sound-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 0.3333,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R2",
+        "R3"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d549",
+      "modality": "speech",
+      "complexity": "multi-audio",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 7,
+      "total_rubrics": 7,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d556",
+      "modality": "sound-music-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 11,
+      "total_rubrics": 11,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89812f1844435bec7d559",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.3333,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R2",
+        "R3"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89814cb139bd822d140a0",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.8333,
+      "CR": 0.6667,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R5",
+        "R6",
+        "R9"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898163a050f39ac567558",
+      "modality": "sound-speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.3333,
+      "CR": 0.5,
+      "EMR": 0,
+      "passed_rubrics": 3,
+      "total_rubrics": 7,
+      "failed_rubrics": [
+        "R1",
+        "R2",
+        "R4",
+        "R6"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89817910050e595461406",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 12,
+      "total_rubrics": 12,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89817910050e595461474",
+      "modality": "music",
+      "complexity": "multi-round",
+      "human_emr": null,
+      "IFR": 0.3333,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 10,
+      "failed_rubrics": [
+        "R1",
+        "R4",
+        "R5",
+        "R9"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898191e675a73b8e2166b",
+      "modality": "sound-music",
+      "complexity": "multi-hop",
+      "human_emr": null,
+      "IFR": 0.625,
+      "CR": 0.1667,
+      "EMR": 0,
+      "passed_rubrics": 6,
+      "total_rubrics": 14,
+      "failed_rubrics": [
+        "R1",
+        "R4",
+        "R5",
+        "R8",
+        "R9",
+        "R10",
+        "R11",
+        "R13"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898191e675a73b8e21675",
+      "modality": "sound-music",
+      "complexity": "multi-round",
+      "human_emr": null,
+      "IFR": 0.5,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 8,
+      "failed_rubrics": [
+        "R1"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e898191e675a73b8e216ca",
+      "modality": "sound",
+      "complexity": "multi-hop",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 5,
+      "total_rubrics": 5,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981b3a050f39ac569423",
+      "modality": "music",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 0.4,
+      "CR": 1.0,
+      "EMR": 0,
+      "passed_rubrics": 9,
+      "total_rubrics": 12,
+      "failed_rubrics": [
+        "R1",
+        "R3",
+        "R11"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981b3a050f39ac56942d",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 9,
+      "total_rubrics": 9,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981d1b20a5f95709b406",
+      "modality": "music",
+      "complexity": "multi-hop",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 8,
+      "total_rubrics": 8,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981d1b20a5f95709b40b",
+      "modality": "sound-speech",
+      "complexity": "multi-instruction",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.75,
+      "EMR": 0,
+      "passed_rubrics": 5,
+      "total_rubrics": 6,
+      "failed_rubrics": [
+        "R6"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185a6",
+      "modality": "sound",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 0.8571,
+      "EMR": 0,
+      "passed_rubrics": 8,
+      "total_rubrics": 9,
+      "failed_rubrics": [
+        "R6"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185c3",
+      "modality": "speech",
+      "complexity": "single",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 9,
+      "total_rubrics": 9,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e8981f6508941e55c185d6",
+      "modality": "sound",
+      "complexity": "multi-round",
+      "human_emr": null,
+      "IFR": 1.0,
+      "CR": 1.0,
+      "EMR": 1,
+      "passed_rubrics": 12,
+      "total_rubrics": 12,
+      "failed_rubrics": [],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    },
+    {
+      "sample_id": "69e89820f1844435bec80851",
+      "modality": "sound-music",
+      "complexity": "multi-audio",
+      "human_emr": null,
+      "IFR": 0.6667,
+      "CR": 0.6,
+      "EMR": 0,
+      "passed_rubrics": 7,
+      "total_rubrics": 11,
+      "failed_rubrics": [
+        "R4",
+        "R5",
+        "R10",
+        "R11"
+      ],
+      "qwen_failed_rubrics": [],
+      "flipped_from_qwen_fail_to_pass": []
+    }
+  ],
+  "elapsed_sec": 619.9
+}

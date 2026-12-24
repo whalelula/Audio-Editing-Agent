@@ -1,8 +1,0 @@
-{
-  "loop": {
-    "experts": {
-      "mode": "qwen_only",
-      "pre_review": true
-    }
-  }
-}

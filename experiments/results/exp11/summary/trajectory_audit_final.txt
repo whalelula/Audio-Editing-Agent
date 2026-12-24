@@ -1,0 +1,93 @@
+==========================================================================================
+TRAJECTORY AUDIT: exp11_worker_python_post_gate_fix
+  Sample dirs seen: 57 | output.wav completed: 50
+------------------------------------------------------------------------------------------
+TOOL HEALTH SUMMARY (calls / ok / errors):
+  ACEStep-edit-tool           : calls=  45 | ok=  35 | errs=  10
+  ACEStep-generate-tool       : calls=   7 | ok=   6 | errs=   1
+  ACEStep-separate-tool       : calls=  12 | ok=  12 | errs=   0
+  AuK-edit-tool               : calls=   8 | ok=   6 | errs=   2
+  AuK-generate-tool           : calls=  22 | ok=  20 | errs=   2
+  StableAudio-edit-tool       : calls=  10 | ok=   8 | errs=   2
+  StableAudio-generate-tool   : calls=  16 | ok=  16 | errs=   0
+  ask_listener_experts        : calls= 757 | ok= 665 | errs=  92
+  delegate_audio_edit         : calls= 120 | ok= 114 | errs=   0
+  deliver_worker_audio        : calls=  58 | ok=  57 | errs=   1
+  fail_delegation             : calls=   2 | ok=   0 | errs=   0
+  moss_transcribe             : calls= 210 | ok= 180 | errs=  30
+  run_python                  : calls=1601 | ok=1398 | errs= 203
+  sam-separation-tool         : calls=  55 | ok=  47 | errs=   8
+  skill                       : calls= 188 | ok= 188 | errs=   0
+  todo_write                  : calls=  27 | ok=  27 | errs=   0
+  workflow_finish             : calls=  50 | ok=  50 | errs=   0
+------------------------------------------------------------------------------------------
+SYSTEMIC ALERTS:
+  [!] CRITICAL: moss_transcribe HTTP 500 / Invalid inference arguments x4
+  [!] WARN/CRITICAL: AuK-edit-tool errors x2
+  [!] WARN/CRITICAL: AuK-generate-tool errors x2
+  [!] WARN: sam-separation-tool errors x8
+  [!] WARN: delegate/API errors x12
+------------------------------------------------------------------------------------------
+DETAILED TOOL ERRORS (up to 15):
+  [ACEStep-edit-tool] music/69e897fff1844435bec79580: Error: ACEStep-edit-tool HTTP 400: {"detail":"ValueError: Invalid ACEStep-edit-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [ACEStep-edit-tool] music/69e897fff1844435bec79580: Error: ACEStep-edit-tool HTTP 500: {"detail":"EngineError: InvalidModelRequest: ACE-Step formatted caption exceeds 256 tokens; shorten the text"}
+  [ACEStep-edit-tool] music/69e8981b3a050f39ac569423: Error: ACEStep-edit-tool HTTP 400: {"detail":"ValueError: Invalid ACEStep-edit-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [ACEStep-edit-tool] music/69e8981b3a050f39ac569423: Error: ACEStep-edit-tool HTTP 500: {"detail":"EngineError: InvalidModelRequest: ACE-Step PE rejected request: The repaint requests exact replacement of the vocal with specific words while preserving the original vocal's unknown pitch and me
+  [ACEStep-edit-tool] music-speech/69e898013a050f39ac55bf1c: Error: ACEStep-edit-tool HTTP 400: {"detail":"ValueError: Invalid ACEStep-edit-tool arguments: Additional properties are not allowed ('variant' was unexpected)"}
+  [ACEStep-generate-tool] music/69e897fff1844435bec795ad: {"tool":"ACEStep-generate-tool","original_arguments":{"instruction":"Playful, jaunty comedic underscore for stand-up comedy: bouncy pizzicato strings, sneaky staccato bassoon and tuba bassline, light woodblock, triangle and brushed snare, q
+  [AuK-edit-tool] sound-speech/69e898013a050f39ac55bf38: Error: AuK-edit-tool HTTP 400: {"detail":"ValueError: Invalid AuK-edit-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [AuK-edit-tool] speech/69e89817910050e595461406: Error: AuK-edit-tool HTTP 400: {"detail":"ValueError: Invalid AuK-edit-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [AuK-generate-tool] speech/69e897fff1844435bec795d0: Error: AuK-generate-tool HTTP 500: {"detail":"EngineError: InvalidModelRequest: PE task voice_edit does not match requested input role zero_shot_tts"}
+  [AuK-generate-tool] speech/69e89812f1844435bec7d549: Error: AuK-generate-tool HTTP 400: {"detail":"ValueError: Invalid AuK-generate-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [StableAudio-edit-tool] music/69e8980a6508941e55c144d1: Error: StableAudio-edit-tool HTTP 500: {"detail":"EngineError: InvalidModelRequest: Stable Audio PE rejected request: Request asks for intelligible English lyrics to be carried in a whistle-like synth voice, which the model cannot reliably 
+  [StableAudio-edit-tool] music-speech/69e898013a050f39ac55bf3d: Error: StableAudio-edit-tool HTTP 400: {"detail":"ValueError: Invalid StableAudio-edit-tool arguments: Additional properties are not allowed ('perception' was unexpected)"}
+  [ask_listener_experts] music/69e897fff1844435bec79580: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+  [ask_listener_experts] music/69e897fff1844435bec79580: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+  [ask_listener_experts] music/69e897fff1844435bec79580: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+  [deliver_worker_audio] sound/69e897fbf1844435bec75ed5: Error: unknown tool "deliver_worker_audio"
+  [moss_transcribe] music/69e897fff1844435bec79597: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+  [run_python] music/69e897fff1844435bec79580: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+  [sam-separation-tool] music/69e897fff1844435bec79597: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_write) and wait for its result before sending another.
+FAIL_DELEGATION (2):
+  music/69e898013a050f39ac55bf23: Could not produce the 1.25x speed edit because this session was placed in read-only inspection mode (require_listener=true), and run_python was hard-capped at 3 calls before any edit/import could execute. Source audio (s
+  speech/69e8981f6508941e55c185c3: Could not perform the requested edit in this worker session. The source (sample_eab1c49b87f24230, 8.137 s, 48 kHz stereo, peak 0.749, RMS 0.0595) was transcribed with MOSS-Transcribe-Diarize: [S01 0.07–2.92] "Liam, your 
+------------------------------------------------------------------------------------------
+RUNNER.LOG: 193 lines | error-like lines: 1
+        "phase": "stopped",
+        "loaded": false
+      }
+    }
+  }
+  [23:56:19] BATCH_COMPLETE completed=50/50 wall=209.1m
+------------------------------------------------------------------------------------------
+QWEN3-OMNI LIVE SCORER: {"IFR": 0.5018571428571429, "CR": 0.905333333333333, "EMR": 0.16, "finished": true} | top_keys: ['samples', 'expected_samples', 'crop_rubric_audio', 'finished', 'predicted_samples', 'zero_scored_samples', 'rubrics', 'complexity', 'modality', 'rubrics_with_missing_audio_sources']
+  [scorer]   "CR": 0.905333333333333,
+  [scorer]   "EMR": 0.16,
+  [scorer]   "output_dir": "/root/autodl-tmp/eval-suite/scores/exp11_worker_python_post_gate_fix"
+  [scorer] }
+------------------------------------------------------------------------------------------
+RECENT 8 SAMPLES:
+  [DONE] sound-music/69e89820f1844435bec80851 (sessions=13) tools={'run_python': 236, 'moss_transcribe': 11, 'ask_listener_experts': 80, 'skill': 12, 'sam-separation-tool': 6, 'ACEStep-separate-tool': 2, 'deliver_worker_audio': 5, 'delegate_audio_edit': 12, 'workflow_finish': 1}
+       ERR: moss_transcribe: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: run_python: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] music/69e8981b3a050f39ac569423 (sessions=3) tools={'run_python': 19, 'ask_listener_experts': 14, 'moss_transcribe': 10, 'skill': 3, 'ACEStep-edit-tool': 4, 'sam-separation-tool': 1, 'ACEStep-separate-tool': 1, 'AuK-generate-tool': 2, 'deliver_worker_audio': 1, 'todo_write': 3, 'delegate_audio_edit': 2, 'workflow_finish': 1}
+       ERR: ask_listener_experts: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: moss_transcribe: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] music/69e89817910050e595461474 (sessions=3) tools={'run_python': 52, 'ask_listener_experts': 12, 'skill': 4, 'sam-separation-tool': 2, 'deliver_worker_audio': 1, 'delegate_audio_edit': 3, 'workflow_finish': 1}
+       ERR: run_python: Error: run_python HTTP 400: {"detail":"ValueError: Traceback (most recent call last):\n  File \"<string>\", line 1, in <
+       ERR: run_python: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] speech/69e8981f6508941e55c185c3 (sessions=3) tools={'skill': 4, 'moss_transcribe': 5, 'run_python': 14, 'ask_listener_experts': 4, 'fail_delegation': 1, 'AuK-edit-tool': 1, 'deliver_worker_audio': 1, 'delegate_audio_edit': 2, 'workflow_finish': 1}
+       ERR: moss_transcribe: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: run_python: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] sound-music/69e898191e675a73b8e21675 (sessions=3) tools={'run_python': 26, 'ask_listener_experts': 7, 'moss_transcribe': 3, 'skill': 2, 'deliver_worker_audio': 1, 'delegate_audio_edit': 2, 'workflow_finish': 1}
+       ERR: ask_listener_experts: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: run_python: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] speech/69e89814cb139bd822d140a0 (sessions=3) tools={'run_python': 20, 'ask_listener_experts': 10, 'moss_transcribe': 3, 'skill': 2, 'deliver_worker_audio': 1, 'delegate_audio_edit': 2, 'workflow_finish': 1}
+       ERR: moss_transcribe: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: ask_listener_experts: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] sound-music-speech/69e89812f1844435bec7d556 (sessions=4) tools={'run_python': 15, 'ask_listener_experts': 12, 'moss_transcribe': 5, 'skill': 3, 'sam-separation-tool': 2, 'deliver_worker_audio': 1, 'delegate_audio_edit': 3, 'workflow_finish': 1}
+       ERR: run_python: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: ask_listener_experts: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+  [DONE] speech/69e89817910050e595461406 (sessions=3) tools={'run_python': 7, 'moss_transcribe': 5, 'ask_listener_experts': 6, 'skill': 3, 'AuK-edit-tool': 2, 'deliver_worker_audio': 1, 'delegate_audio_edit': 2, 'workflow_finish': 1}
+       ERR: moss_transcribe: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri
+       ERR: ask_listener_experts: Error: None of the tool calls in this response ran. Retry with one action tool call (optionally alongside skill/todo_wri

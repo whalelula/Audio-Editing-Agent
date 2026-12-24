@@ -12,3 +12,8 @@ _exp/
 .cache/acestep/
 AGENTS.md
 /tests/
+experiments/results/*/traces/
+experiments/results/*/summary/results.jsonl
+experiments/results/*/scores/results.jsonl
+experiments/benchmark_scores/qwen_results_*.jsonl
+

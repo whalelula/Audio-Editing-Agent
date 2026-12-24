@@ -1,0 +1,20 @@
+{
+  "samples": 50,
+  "expected_samples": 50,
+  "crop_rubric_audio": false,
+  "finished": true,
+  "predicted_samples": 50,
+  "zero_scored_samples": 0,
+  "rubrics": 473,
+  "complexity": [
+    "all"
+  ],
+  "modality": [
+    "all"
+  ],
+  "rubrics_with_missing_audio_sources": 0,
+  "IFR": 0.5018571428571429,
+  "CR": 0.905333333333333,
+  "EMR": 0.16,
+  "source": "/root/autodl-tmp/eval-suite/results/exp11_worker_python_post_gate_fix"
+}
