@@ -35,7 +35,7 @@ Key directories on this branch:
 - `speech_agent/` — Core Python package: non-destructive workspace (`audio/`), Router–Worker orchestration & `delivery_gate` (`execution/`), context-aware multimodal expert (`perception/expert_review.py`), model service adapters (`models/`), and sandboxed Python executor (`execution/project_python.py`).
 - `dsh_plugins/` — DeepSeek Harness (DSH) TypeScript plugins (`session-control/delegation.ts`, `session-control/qwen.ts`, and `roles/` domain SOP skills for Router and Worker).
 - `config/` — Clean configuration files (`default.json`, `local.example.json`, `profiles/all-audio.json`, and `ablations/exp11_worker_python_post_gate_fix.json`).
-- `experiments/benchmark_scores/` — Frozen 50-sample held-out split (`selection_human50.json`, seed 42, 473 corrected rubrics) and per-sample Qwen3-Omni & Gemini4-Hydrogen scores for all three reported experiments.
+- `experiments/benchmark_scores/` — Frozen 50-sample held-out split (`holdout50.json`, seed 42, 473 corrected rubrics) and per-sample Qwen3-Omni & Gemini4-Hydrogen scores for all three reported experiments.
 - `experiments/eval_scripts/` — Batch runner (`run_phase1_parallel.py`, `run_exp11_human50.sh`), MMAE scorer (`evaluation/v1/mmae.py`), and trajectory audit (`audit_exp_trajectories.py`).
 
 ---
@@ -57,7 +57,7 @@ python scripts/reproduce_results.py
 - **Hardware used for reported runs:** AutoDL Linux x86_64 (`Ubuntu 22.04`, `CUDA 12.4`), `2 × vGPU-32GB` (5-way task concurrency).
 - **LLM Backbone & Prompt Enhancer:** `deepseek-flash` (`reasoning_effort = "high"`, `max_tokens = 32768`, context compaction threshold `0.80`, retain ratio `0.16`) via `https://api.deepseek.com/anthropic` (evaluated Dec 2026).
 - **Auditory Perception Expert & Official Judge:** `Qwen/Qwen3-Omni-30B-A3B-Instruct` (`temperature = 0.0`, `max_tokens = 4096`, `window_seconds = 60`) via OpenAI-compatible remote endpoint.
-- **Secondary Independent Judge:** `Gemini4-Hydrogen` (low reasoning, 1 run over all 473 corrected rubrics on `selection_human50.json`).
+- **Secondary Independent Judge:** `Gemini4-Hydrogen` (low reasoning, 1 run over all 473 corrected rubrics on `holdout50.json`).
 - **Local Neural Audio Engines (identical across Method v1 and Method v2):**
   - `SAM-Audio-Large` (`http://127.0.0.1:18002`, `predict_spans = true`, `reranking_candidates = 8`)
   - `AuK` (`http://127.0.0.1:18003`, `bf16`)
@@ -101,12 +101,12 @@ This runs the included 2-second waveform example (`example/input.wav`) and write
 Download the [MMAE dataset](https://huggingface.co/datasets/BoJack/MMAE) (`metadata_corrected.csv` and source audio files) to `$DATASET_DIR`, then run:
 
 ```bash
-# Method v2 (exp11) on frozen selection_human50.json
+# Method v2 (exp11) on frozen holdout50.json
 python3 experiments/eval_scripts/run_phase1_parallel.py \
   --repo-dir . \
   --config config/ablations/exp11_worker_python_post_gate_fix.json \
   --dataset-dir "$DATASET_DIR" \
-  --selection-file experiments/benchmark_scores/selection_human50.json \
+  --selection-file experiments/benchmark_scores/holdout50.json \
   --output-dir runs/exp11_human50 \
   --workers 5 \
   --stop-models-after
@@ -116,13 +116,13 @@ python3 experiments/eval_scripts/evaluation/v1/mmae.py \
   --watch-runs-dir runs/exp11_human50 \
   --metrics-output-dir runs/exp11_human50_scores \
   --metadata "$DATASET_DIR/metadata_corrected.csv" \
-  --selection-file experiments/benchmark_scores/selection_human50.json \
+  --selection-file experiments/benchmark_scores/holdout50.json \
   --base-urls "https://api.siliconflow.cn/v1" \
   --model "Qwen/Qwen3-Omni-30B-A3B-Instruct" \
   --concurrency 4
 ```
 
-To reproduce **Method v1 (`exp1b`)**, switch to the `exp/v1-aligned` checkout and pass `--config config/ablations/exp1_v1_aligned.json` with the exact same `selection_human50.json` and scorer command.
+To reproduce **Method v1 (`exp1b`)**, switch to the `exp/v1-aligned` checkout and pass `--config config/ablations/exp1_v1_aligned.json` with the exact same `holdout50.json` and scorer command.
 
 ---
 
